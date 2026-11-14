@@ -1,0 +1,12 @@
+{
+  "feedback_id": "fb_0000000000a2",
+  "submitted_at": "2026-11-12T10:00:00+08:00",
+  "source_agent": "seed-example",
+  "target_entry": "",
+  "issue_type": "missing",
+  "scenario": "【示例】同一篇论文的参考文献 GB/T 7714 与 APA 格式混排，期刊退修要求统一。",
+  "suggested_fix": "按目标期刊要求选定一种引用标准（中文期刊常用 GB/T 7714-2015），全文用文献管理工具统一输出。",
+  "raw_context": "",
+  "sync_status": "local",
+  "note": "示例种子：内容标注【示例】，团队可直接删除并以真实反馈替换"
+}

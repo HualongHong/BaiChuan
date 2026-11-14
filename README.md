@@ -1,0 +1,139 @@
+# 鸿雁（HongYan）知识库治理与反馈技能套件
+
+鸿雁是一套「知识持续生长、治理机制稳定」的团队知识库体系：Markdown + YAML frontmatter（kb-v1）存于 Git 主库，按领域分目录（`knowledge/<domain>/`），通过一对 MCP 技能完成 **采集 → 甄别 → 确认 → 分发** 的全流程。机制与具体单位无关，可被任何团队直接复用。
+
+## 流水线（单一入口）
+
+```
+客户端代理 submit_feedback ─┐
+存量知识导入器(git/飞书/ima) ┼─▶ feedback-inbox/（本地暂存，不入 git 远端）
+                            │     │ 写入后即时推送           ▲
+                            │     ▼                        │ 维护时拉取
+                            │  飞书 feedback 专用文件夹 ─────┘
+                            │  （kb-config.yaml 配置 space；团队外成员直接在此提交）
+                            ▼
+              ①程序自动甄别(triage) ─▶ candidates/（生成/修订草稿）
+                            ▼ ②四扫描器治理 + 待确认清单
+                     review-queue/（冲突/语义近似，人工裁决）
+                            ▼ ③人类确认 steward_inbox_resolve(promote)
+                     knowledge/<domain>/（Git 主库）
+                            ▼ ④导出推送（仅 knowledge/）
+        正式飞书知识库 + ima 知识库（outbox 投递）→ TRAE / workbuddy 运行依赖
+```
+
+**铁律**：所有新知识的唯一入口是 `feedback-inbox/`；候选入库的唯一门控是人类确认；feedback 只推送到飞书 feedback 专用文件夹（即时推）、只在维护时拉回，不入 git 远端、不进 ima。
+
+## 快速开始
+
+```bash
+bash scripts/bootstrap.sh          # 引导 pip 并安装 mcp/pyyaml/pytest（venv 优先，--user 回退）
+python3 -m pytest tests/           # 运行测试
+python3 -m hongyan.validate        # 校验 knowledge/ 与 candidates/ 条目
+```
+
+成员一次性配置（任选客户端，把 `mcp-config-examples/` 中对应文件内容合并进自己的配置，并把 `cwd` 改成本仓库绝对路径）：
+
+| 客户端 | 配置文件 |
+|---|---|
+| Kimi Code | 项目级 `.kimi-code/mcp.json` 或用户级 `~/.kimi-code/mcp.json` |
+| Claude Code | 项目根 `.mcp.json` |
+| Cursor | `.cursor/mcp.json` |
+
+配置完成后，每次会话启动时 `kb-feedback` 的引导文本会自动注入（`InitializeResult.instructions`），代理即知道何时、如何提交反馈。
+
+## 维护周期（治理者）
+
+1. `steward_run(scope="triage")` —— 维护时拉取飞书 feedback 文件夹（含团队外成员提交），程序自动甄别入 `candidates/`；
+2. `steward_run(scope="duplicates"/"conflicts"/"stale"/"candidates")` 或 `scope="full"` —— 先 `dry_run=true` 审阅报告，再 `dry_run=false` 执行（自动动作前自动打 `pre-steward-<ts>` tag）；
+3. `steward_inbox()` 查看待裁决项与待确认候选 → `steward_inbox_resolve()` 执行人类确认/裁决；
+4. `kb_export(target="all")` —— `knowledge/` 推送正式飞书知识库、生成 ima outbox 导入包；`kb_export(target="feishu-feedback", direction="push")` 补推失败反馈。
+
+也可以命令行直接驱动（等价效果）：
+
+```bash
+python3 -m hongyan.validate knowledge/ candidates/
+python3 -c "import sys; sys.path.insert(0,'.'); from hongyan.importers.git import import_git; print(import_git('.', '/path/to/old-kb-repo', dry_run=True))"
+```
+
+## 飞书配置
+
+1. 在飞书开放平台创建企业自建应用，开通权限：`wiki:wiki`（知识空间读写）、`docx:document`（文档读写）、`drive:drive`（导入导出）；发布并获取 `App ID / App Secret`。
+2. 设置环境变量（可写入客户端 MCP 配置的 `env` 字段）：
+
+   ```bash
+   export FEISHU_APP_ID=cli_xxx
+   export FEISHU_APP_SECRET=xxx
+   ```
+
+3. 在 `kb-config.yaml` 填写：
+   - `feishu.feedback_space_id`：feedback 专用文件夹（wiki 空间 id，形如 `75xxxxxx`）；
+   - `feishu.knowledge_space_id`：正式知识库空间（供 TRAE / workbuddy 消费）。
+4. 未配置 space id 时，推送/拉取/导出会明确提示并跳过，不影响本地治理流程。
+
+密钥只通过环境变量注入，不要写入 `kb-config.yaml` 或 MCP 配置模板。`.env`、常见私钥文件、本地 MCP 配置、`feedback-inbox/` 与 `connectors/*/inbox/` 的暂存内容均已加入 `.gitignore`；裁决队列也不会复制反馈的 `raw_context` 原文。
+
+## 团队外成员如何提交反馈（无需 Git 权限）
+
+在飞书 feedback 专用文件夹中直接新建一篇文档，描述：遇到的问题场景、涉及的条目（如有）、期望的修正方向。维护者执行 `steward_run(scope="triage")` 时，这些文档会被自动拉回本地并进入甄别流水线（记录为 `source_agent=feishu-external`）。
+
+## 存量知识并入（多库合并）
+
+存量知识（旧 Git 仓库、飞书/ima 导出文件）**不直写候选区**，而是经导入器转为 feedback 记录走同一入口：
+
+```bash
+# 旧 git 仓库（本地路径或 https URL）
+python3 -m hongyan.importers.git  # 或编程调用 import_git(root, source, dry_run=False)
+# 飞书 / ima 导出文件先投递到 connectors/{feishu,ima}/inbox/ 再导入
+```
+
+详见 `connectors/README.md`。
+
+## 目录结构
+
+```
+kb-config.yaml            # 领域/阈值/飞书配置（新增知识库只改这里）
+kb-steward/               # 治理技能（SKILL.md + stdio MCP server）
+kb-feedback/              # 采集技能（SKILL.md + stdio MCP server）
+hongyan/                  # 共享 Python 包（schema/triage/scanners/importers/exporters/feishu...）
+knowledge/<domain>/       # 活跃知识库（唯一经人类确认后由 steward 写入）
+candidates/               # 甄别产出的候选（等待人工确认）
+review-queue/             # 冲突/语义近似/含糊反馈的裁决队列
+feedback-inbox/           # 反馈本地暂存（.gitignore，不入远端）
+archive/duplicates/       # 去重与否决归档（Git 历史可追溯）
+.steward/                 # 报告/策略覆盖层/遥测台账/飞书同步映射
+connectors/               # 导入投递 inbox 与 ima 导出 outbox
+mcp-config-examples/      # 三客户端 MCP 配置模板
+tests/                    # pytest 测试与端到端冒烟
+```
+
+## 条目 Schema（kb-v1）
+
+```yaml
+---
+id: "kb_<12hex>"              # 脚本生成，不手写
+convention: "kb-v1"           # 精确匹配
+title: "一句话标题"
+type: "pitfall | discipline | domain-knowledge | de-ai"
+domain: "writing/pitfalls"    # 须已在 kb-config.yaml 声明
+tags: ["latex"]               # 至少 1 个
+created: "2026-11-12"
+updated: "2026-11-12"
+lifecycle: "candidate | active | stale | archived"
+quality: 7                    # 0-10 整数
+source: "manual | feedback | import"
+---
+```
+
+校验：`python3 -m hongyan.validate [路径]`。字段表与 `kb-steward/SKILL.md`、校验器源码完全一致。
+
+## 部署侧需决定的事项（来自规划书 §7 的落位）
+
+1. **晋升阈值**已按 `kb-config.yaml` 初值配置（recall 3 / retention 0.7；coding 5 / 0.8）。该双信号**不再自动晋升**，仅作候选排序提示（recommended 标记）；用真实数据校准后如需调整，改各域 `promotion_threshold` 即可。
+2. **反馈远端端点**：当前为本地暂存 + 飞书推送/维护时拉取；若团队成员普遍忘记推送，再评估为 `kb-feedback` 增加远端端点。
+3. **确认/裁决责任人**：请在本文件此处写明（格式：`确认责任人：<姓名/角色>`；`裁决责任人：<姓名/角色>`）。工具不内建通知，`steward_status` / `steward_inbox` 的计数即提醒。
+4. **归属声明（可选）**：本部署实例归属：`________________`（不进入条目 schema、不影响复用；留空即不声明）。
+
+## 阶段路线
+
+- **阶段一（当前）**：本地 Git + stdio MCP，零服务器成本。
+- **阶段二（按信号触发）**：成员反复忘记 pull / 本地关键词检索失效时，把 `kb-steward` 部署为共享 Streamable HTTP 服务；知识库不搬家，成员只改 MCP 连接方式。

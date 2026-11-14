@@ -1,0 +1,12 @@
+{
+  "feedback_id": "fb_0000000000a5",
+  "submitted_at": "2026-11-12T10:00:00+08:00",
+  "source_agent": "seed-example",
+  "target_entry": "",
+  "issue_type": "missing",
+  "scenario": "【示例】多次提交后 CI 才报格式错误，本地未跑 lint 导致反复 push。",
+  "suggested_fix": "提交前本地运行 lint 与格式化检查（如 ruff/pre-commit），通过后再 commit。",
+  "raw_context": "",
+  "sync_status": "local",
+  "note": "示例种子：内容标注【示例】，团队可直接删除并以真实反馈替换"
+}

@@ -1,0 +1,13 @@
+[project]
+name = "hongyan-kb"
+version = "0.1.0"
+description = "鸿雁（HongYan）知识库治理与反馈技能套件"
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.8,<2", "pyyaml>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

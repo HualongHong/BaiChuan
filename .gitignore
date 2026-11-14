@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# 本地密钥与客户端配置（示例模板可提交）
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+credentials.json
+credentials.*.json
+service-account*.json
+.kimi-code/mcp.json
+.mcp.json
+.cursor/mcp.json
+
+# 反馈与外部导入只落本地暂存，不入 git 远端
+feedback-inbox/*
+!feedback-inbox/.gitkeep
+connectors/feishu/inbox/*
+!connectors/feishu/inbox/.gitkeep
+connectors/ima/inbox/*
+!connectors/ima/inbox/.gitkeep
+
+# steward 运行态（报告/遥测/飞书映射），policy.yaml 除外（已跟踪）
+.steward/reports/
+.steward/ledger.jsonl
+.steward/sync-state.json
+
+# ima 导出产物
+connectors/ima/outbox/*
+!connectors/ima/outbox/.gitkeep

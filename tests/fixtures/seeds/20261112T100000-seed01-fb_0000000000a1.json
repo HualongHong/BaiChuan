@@ -1,0 +1,12 @@
+{
+  "feedback_id": "fb_0000000000a1",
+  "submitted_at": "2026-11-12T10:00:00+08:00",
+  "source_agent": "seed-example",
+  "target_entry": "",
+  "issue_type": "missing",
+  "scenario": "【示例】撰写论文时发现摘要与结论章节出现整句重复，查重与审稿环节均会被指出。",
+  "suggested_fix": "摘要只保留目的/方法/结果/结论四要素，删去与结论重复的背景描述；结论部分不再复述摘要文字。",
+  "raw_context": "",
+  "sync_status": "local",
+  "note": "示例种子：内容标注【示例】，团队可直接删除并以真实反馈替换"
+}

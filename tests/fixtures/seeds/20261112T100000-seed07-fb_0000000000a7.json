@@ -1,0 +1,12 @@
+{
+  "feedback_id": "fb_0000000000a7",
+  "submitted_at": "2026-11-12T10:00:00+08:00",
+  "source_agent": "seed-example",
+  "target_entry": "",
+  "issue_type": "missing",
+  "scenario": "【示例】数据文件命名随意（final_v2_v3.csv），同门无法分辨版本。",
+  "suggested_fix": "数据文件统一命名：YYYYMMDD_实验条件_版本号.csv，并附 README 说明字段含义。",
+  "raw_context": "",
+  "sync_status": "local",
+  "note": "示例种子：内容标注【示例】，团队可直接删除并以真实反馈替换"
+}

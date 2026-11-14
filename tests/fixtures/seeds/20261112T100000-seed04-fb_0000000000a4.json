@@ -1,0 +1,12 @@
+{
+  "feedback_id": "fb_0000000000a4",
+  "submitted_at": "2026-11-12T10:00:00+08:00",
+  "source_agent": "seed-example",
+  "target_entry": "",
+  "issue_type": "missing",
+  "scenario": "【示例】连续三个超过 60 字的长句堆叠，且滥用“此外”“同时”连接，可读性差。",
+  "suggested_fix": "长句拆分为“主句+补充说明”两句；每段最多一个连接词，优先用句号断句。",
+  "raw_context": "",
+  "sync_status": "local",
+  "note": "示例种子：内容标注【示例】，团队可直接删除并以真实反馈替换"
+}

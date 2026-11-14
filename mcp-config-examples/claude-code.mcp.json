@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "kb-steward": {
+      "command": "python3",
+      "args": ["kb-steward/server.py"],
+      "cwd": "/绝对路径/到/本仓库"
+    },
+    "kb-feedback": {
+      "command": "python3",
+      "args": ["kb-feedback/server.py"],
+      "cwd": "/绝对路径/到/本仓库"
+    }
+  }
+}

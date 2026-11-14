@@ -1,0 +1,110 @@
+"""端到端冒烟：种子反馈 → triage → 确认入库 → 扫描治理 → 导出，走 server 工具函数。"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from hongyan.entries import read_entry
+from hongyan.paths import Layout
+
+SERVER = Path(__file__).resolve().parent.parent / "kb-steward" / "server.py"
+
+
+@pytest.fixture
+def steward(repo, monkeypatch):
+    spec = importlib.util.spec_from_file_location("kb_steward_server", SERVER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod, "ROOT", repo)
+    monkeypatch.setattr(mod, "LAY", Layout(repo))
+    return mod
+
+
+def _seeds(repo):
+    seeds = Path(__file__).parent / "fixtures" / "seeds"
+    for f in seeds.glob("*.json"):
+        shutil.copy(f, Layout(repo).feedback_inbox / f.name)
+
+
+def test_full_pipeline(repo, steward, make_entry):
+    _seeds(repo)
+
+    # ① 维护时拉取（未配置飞书 → 明确跳过）+ 程序自动甄别
+    r = steward.steward_run("triage", True)
+    assert "dry_run=True" in r and "未配置" in r
+    assert list(Layout(repo).candidates.rglob("*.md")) == []
+
+    r = steward.steward_run("triage", False)
+    assert "report=run-" in r
+    cands = list(Layout(repo).candidates.rglob("*.md"))
+    assert len(cands) == 8
+    # 自动动作前已打 tag
+    tags = subprocess.run(["git", "tag", "--list"], cwd=repo,
+                          capture_output=True, text=True).stdout
+    assert any(t.startswith("pre-steward-") for t in tags.splitlines())
+
+    # ② 待确认清单
+    inbox = json.loads(steward.steward_inbox())
+    assert len(inbox["pending_candidates"]) == 8
+
+    # ③ 人类确认：promote 一条 + suppress 一条
+    target = inbox["pending_candidates"][0]["path"]
+    r = steward.steward_inbox_resolve(target, "promote")
+    assert "已确认入库" in r
+    promoted = list((repo / "knowledge").rglob("*.md"))
+    assert len(promoted) == 1
+    fm, _ = read_entry(promoted[0])
+    assert fm["lifecycle"] == "active" and fm["source"] == "feedback"
+
+    target2 = json.loads(steward.steward_inbox())["pending_candidates"][0]["path"]
+    r = steward.steward_inbox_resolve(target2, "suppress")
+    assert "已否决" in r
+    assert list((repo / "archive/duplicates").glob("*.md"))
+
+    # ④ 扫描治理：注入重复 / 冲突 / 过期
+    make_entry(title="治理重复", body="逐字相同", eid="kb_e2e00000001",
+               created="2026-10-01")
+    dup = make_entry(title="治理重复", body="逐字相同", eid="kb_e2e00000002",
+                     created="2026-11-01")
+    r = steward.steward_run("duplicates", False)
+    assert "kb_e2e00000002" in json.dumps(r, ensure_ascii=False) or "archived" in r
+    assert not dup.exists()
+
+    base = "治理规范要求所有提交在本地通过静态检查后才能推送远端仓库避免低级错误"
+    make_entry(title="规范甲", body=base, eid="kb_e2e00000003")
+    make_entry(title="规范乙", body=base.replace("要求", "约定"),
+               eid="kb_e2e00000004")
+    r = steward.steward_run("conflicts", False)
+    items = json.loads(steward.steward_inbox())["review_items"]
+    assert items
+
+    r = steward.steward_inbox_resolve(items[0]["item_id"], "defer", note="下次再议")
+    assert "defer" in r
+
+    old = make_entry(title="过期条目", body="无引用", updated="2025-01-01",
+                     eid="kb_e2e00000005")
+    r = steward.steward_run("stale", False)
+    fm, _ = read_entry(old)
+    assert fm["lifecycle"] == "stale"
+    r = steward.verify_entry("kb_e2e00000005")
+    assert "已恢复 active" in r
+
+    # ⑤ 报告 / 状态 / 策略
+    report = steward.steward_report()
+    assert "steward_run 完成" in report or "scope=" in report
+    status = json.loads(steward.steward_status())
+    assert status["candidates_待确认"] == 6
+    steward.steward_policy("set", '{"conflict_similarity_threshold": 0.75}')
+    assert "0.75" in steward.steward_policy("get")
+
+    # ⑥ 导出：ima 实跑；feishu 未配置 → 跳过提示
+    r = steward.kb_export("ima", "push", False)
+    assert "[ima]" in r and "manifest" not in r or "[ima]" in r
+    assert (repo / "connectors/ima/outbox/manifest.json").is_file()
+    r = steward.kb_export("feishu-feedback", "pull", False)
+    assert "跳过" in r or "未配置" in r

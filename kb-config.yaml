@@ -1,0 +1,55 @@
+# 鸿雁（HongYan）知识库 — 领域作用域与治理配置
+# 本文件为唯一领域配置来源；新增知识库只需在 domains 下加一段声明。
+schema_version: "kb-v1"
+
+domains:
+  domain:
+    path: "knowledge/domain/"
+    dedup_scope: "cross-domain"       # 学科知识允许跨域字面去重
+    promotion_threshold: { recall: 3, retention: 0.7 }
+  coding:
+    path: "knowledge/coding/"
+    dedup_scope: "within-domain"
+    promotion_threshold: { recall: 5, retention: 0.8 }   # 编程纪律更严格
+  writing/pitfalls:
+    path: "knowledge/writing/pitfalls/"
+    dedup_scope: "within-writing"     # 写作两个子库之间可语义邻近
+    promotion_threshold: { recall: 3, retention: 0.7 }
+  writing/de-ai:
+    path: "knowledge/writing/de-ai/"
+    dedup_scope: "within-writing"
+    promotion_threshold: { recall: 3, retention: 0.7 }
+
+stale_threshold_days: 90
+pre_merge_tag_prefix: "pre-steward-"
+
+# 反馈甄别：domain 由关键词命中决定，未命中回退 default_domain
+triage:
+  default_domain: "domain"
+  domain_hints:
+    coding: ["代码", "函数", "bug", "报错", "commit", "python", "git", "lint", "异常"]
+    "writing/pitfalls": ["论文", "写作", "latex", "引用", "摘要", "参考文献"]
+    "writing/de-ai": ["ai", "AI", "ai味", "口语化", "改写", "套话"]
+    domain: []
+  # 候选条目 type 默认值（按 domain）
+  domain_type:
+    coding: "discipline"
+    "writing/pitfalls": "pitfall"
+    "writing/de-ai": "de-ai"
+    domain: "domain-knowledge"
+
+# 冲突检测：非字面相似度阈值（0-1，归一化 3-gram Jaccard）
+conflict_similarity_threshold: 0.6
+
+# 飞书（可选；空字符串 = 未配置，对应工具明确报错并跳过）
+# feedback_space_id：feedback 专用文件夹（推送即时、维护时拉取；团队外成员在此提交）
+# knowledge_space_id：正式知识库导出目标
+feishu:
+  feedback_space_id: ""
+  knowledge_space_id: ""
+
+# 过期检测可对照的外部代码库路径列表（可选）
+stale_check_repos: []
+
+export:
+  ima_outbox: "connectors/ima/outbox/"

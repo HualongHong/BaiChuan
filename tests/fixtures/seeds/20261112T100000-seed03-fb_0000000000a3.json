@@ -1,0 +1,12 @@
+{
+  "feedback_id": "fb_0000000000a3",
+  "submitted_at": "2026-11-12T10:00:00+08:00",
+  "source_agent": "seed-example",
+  "target_entry": "",
+  "issue_type": "missing",
+  "scenario": "【示例】初稿段落以“综上所述”“值得注意的是”开头过于密集，被导师批注 AI 味重。",
+  "suggested_fix": "建立去 AI 套话清单：删除或替换高频模板句，改用具体数据或转折事实引出结论。",
+  "raw_context": "",
+  "sync_status": "local",
+  "note": "示例种子：内容标注【示例】，团队可直接删除并以真实反馈替换"
+}

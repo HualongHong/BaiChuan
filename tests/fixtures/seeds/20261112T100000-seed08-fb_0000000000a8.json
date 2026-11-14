@@ -1,0 +1,12 @@
+{
+  "feedback_id": "fb_0000000000a8",
+  "submitted_at": "2026-11-12T10:00:00+08:00",
+  "source_agent": "seed-example",
+  "target_entry": "",
+  "issue_type": "missing",
+  "scenario": "【示例】文献笔记散落在多处，复现时找不到当时的推导依据。",
+  "suggested_fix": "使用固定模板记录文献：问题/方法/数据/结论/可借鉴点，每周归档到知识库 domain 领域。",
+  "raw_context": "",
+  "sync_status": "local",
+  "note": "示例种子：内容标注【示例】，团队可直接删除并以真实反馈替换"
+}
