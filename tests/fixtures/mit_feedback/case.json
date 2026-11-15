@@ -1,0 +1,30 @@
+{
+  "case_id": "self-authored-csv-empty-001",
+  "provenance": "完全为 HongYan 测试编写的虚构数据，不来源于第三方作品，不包含个人信息或真实项目数据。",
+  "license": {
+    "spdx_id": "MIT",
+    "file": "LICENSE",
+    "copyright": "2026 HongYan contributors"
+  },
+  "feedback": {
+    "feedback_id": "fb_202611150001",
+    "submitted_at": "2026-11-15T00:00:00+00:00",
+    "source_agent": "mit-self-authored",
+    "target_entry": "",
+    "issue_type": "missing",
+    "scenario": "【自编】python 脚本读取空 CSV 时直接访问首行导致 IndexError，现有知识库没有说明空文件与仅含表头两种情况的检查方法。",
+    "suggested_fix": "新增 python CSV 防护条目：读取数据前区分空文件和仅含表头的文件；先校验列名，再处理数据行，并为两种边界情况编写测试。",
+    "raw_context": "",
+    "sync_status": "local"
+  },
+  "expected": {
+    "domain": "coding",
+    "type": "discipline",
+    "body_contains": [
+      "空文件",
+      "仅含表头",
+      "校验列名"
+    ],
+    "lifecycle_after_promote": "active"
+  }
+}

@@ -108,3 +108,40 @@ def test_full_pipeline(repo, steward, make_entry):
     assert (repo / "connectors/ima/outbox/manifest.json").is_file()
     r = steward.kb_export("feishu-feedback", "pull", False)
     assert "跳过" in r or "未配置" in r
+
+
+def test_mit_self_authored_case(repo, steward):
+    """完全自编、MIT 许可数据：反馈 → 候选 → 人工确认 → ima 导出。"""
+    case_dir = Path(__file__).parent / "fixtures" / "mit_feedback"
+    case = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
+    assert case["license"]["spdx_id"] == "MIT"
+    assert "MIT License" in (case_dir / case["license"]["file"]).read_text(encoding="utf-8")
+
+    feedback_path = Layout(repo).feedback_inbox / "mit-self-authored.json"
+    feedback_path.write_text(
+        json.dumps(case["feedback"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    steward.steward_run("triage", True)
+    assert list(Layout(repo).candidates.rglob("*.md")) == []
+    steward.steward_run("triage", False)
+
+    candidates = list(Layout(repo).candidates.rglob("*.md"))
+    assert len(candidates) == 1
+    fm, body = read_entry(candidates[0])
+    expected = case["expected"]
+    assert fm["domain"] == expected["domain"]
+    assert fm["type"] == expected["type"]
+    assert fm["feedback_ref"] == case["feedback"]["feedback_id"]
+    assert all(text in body for text in expected["body_contains"])
+
+    candidate_path = candidates[0].relative_to(repo).as_posix()
+    result = steward.steward_inbox_resolve(candidate_path, "promote")
+    assert "已确认入库" in result
+    promoted = repo / "knowledge" / expected["domain"] / candidates[0].name
+    fm, _ = read_entry(promoted)
+    assert fm["lifecycle"] == expected["lifecycle_after_promote"]
+
+    steward.kb_export("ima", "push", False)
+    manifest_path = repo / "connectors/ima/outbox/manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert [item["id"] for item in manifest] == [fm["id"]]
