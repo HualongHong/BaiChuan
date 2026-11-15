@@ -137,3 +137,7 @@ source: "manual | feedback | import"
 
 - **阶段一（当前）**：本地 Git + stdio MCP，零服务器成本。
 - **阶段二（按信号触发）**：成员反复忘记 pull / 本地关键词检索失效时，把 `kb-steward` 部署为共享 Streamable HTTP 服务；知识库不搬家，成员只改 MCP 连接方式。
+
+## 许可证
+
+鸿雁套件整体采用 [MIT License](LICENSE)，授权范围包括源代码、技能、配置模板、文档、测试数据与测试案例。复制、修改或分发时，请保留根目录 `LICENSE` 中的版权及许可声明。
