@@ -19,19 +19,14 @@ service-account*.json
 .mcp.json
 .cursor/mcp.json
 
-# 反馈与外部导入只落本地暂存，不入 git 远端
-feedback-inbox/*
-!feedback-inbox/.gitkeep
-connectors/feishu/inbox/*
-!connectors/feishu/inbox/.gitkeep
-connectors/ima/inbox/*
-!connectors/ima/inbox/.gitkeep
-
-# steward 运行态（报告/遥测/飞书映射），policy.yaml 除外（已跟踪）
-.steward/reports/
-.steward/ledger.jsonl
-.steward/sync-state.json
-
-# ima 导出产物
-connectors/ima/outbox/*
-!connectors/ima/outbox/.gitkeep
+# 本机运行工作区不属于技能套件；由 HONGYAN_RUNTIME_DIR 指定或按需创建
+/archive/
+/candidates/
+/feedback-inbox/
+/review-queue/
+/knowledge/
+/.steward/
+/connectors/feishu/inbox/
+/connectors/ima/inbox/
+/connectors/ima/outbox/
+/.hongyan-runtime/

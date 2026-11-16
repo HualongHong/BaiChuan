@@ -5,7 +5,7 @@
 - wiki 空间节点：列举 / 创建（docx）/ 更新标题
 - docx：raw_content 读取 / 追加文本块
 - 云文档导入（markdown → docx）：upload_all + import_tasks + 轮询
-鉴权：环境变量 FEISHU_APP_ID / FEISHU_APP_SECRET。
+鉴权：环境变量 FEISHU_APP_ID / FEISHU_APP_SECRET，或可选短期 FEISHU_TENANT_ACCESS_TOKEN。
 注意：个别字段（如导入 point 结构）以真实租户联调为准，见 connectors/README.md。
 """
 from __future__ import annotations
@@ -50,11 +50,11 @@ def default_transport(method: str, url: str, payload: dict | None = None,
 
 class FeishuClient:
     def __init__(self, app_id: str | None = None, app_secret: str | None = None,
-                 transport=default_transport):
+                 transport=default_transport, tenant_token: str | None = None):
         self.app_id = app_id or os.environ.get("FEISHU_APP_ID", "")
         self.app_secret = app_secret or os.environ.get("FEISHU_APP_SECRET", "")
         self._t = transport
-        self._token: str | None = None
+        self._token = tenant_token or os.environ.get("FEISHU_TENANT_ACCESS_TOKEN") or None
 
     # ---- auth ----
     def tenant_token(self) -> str:
@@ -66,7 +66,7 @@ class FeishuClient:
                     {"app_id": self.app_id, "app_secret": self.app_secret})
         code = r["json"].get("code", -1)
         if code != 0:
-            raise FeishuError(f"获取 tenant_access_token 失败: {r['json']}")
+            raise FeishuError(f"获取 tenant_access_token 失败: code={code} msg={r['json'].get('msg')}")
         self._token = r["json"]["tenant_access_token"]
         return self._token
 
@@ -168,7 +168,7 @@ class FeishuClient:
                     raw=body)
         j = r["json"]
         if j.get("code", -1) != 0:
-            raise FeishuError(f"upload_all 失败: {j}")
+            raise FeishuError(f"upload_all 失败: code={j.get('code')} msg={j.get('msg')}")
         return j["data"]["file_token"]
 
     def import_markdown(self, file_token: str, title: str,

@@ -12,6 +12,7 @@ description: 鸿雁（HongYan）知识库治理技能（治理/服务端）。�
 - `dry_run: true` 是默认行为：先看"会发生什么"，确认后再 `dry_run: false` 执行。
 - 执行任何自动动作（去重归档、过期降级、甄别写入）**之前**自动打 Git tag `pre-steward-<ts>`，事后可 `git diff <tag>` 追溯/回退。
 - feedback 只推送到可配置的飞书 feedback 专用文件夹（即时推），**仅在维护时**拉回本地；feedback 不入 git 远端、不进 ima。
+- 所有知识、候选、反馈、归档、报告和同步状态写入 `HONGYAN_RUNTIME_DIR` 指定的本机工作区；运行目录不属于技能套件提交。
 
 ## 维护周期四步
 
@@ -31,7 +32,7 @@ description: 鸿雁（HongYan）知识库治理技能（治理/服务端）。�
 | `steward_inbox()` | 列出待裁决项与待确认候选 |
 | `steward_inbox_resolve(item_id, action, note, merged_content)` | 裁决与确认，见下表 |
 | `verify_entry(entry_id)` | stale 条目人工核验恢复 active |
-| `kb_export(target, direction, dry_run)` | feishu-feedback（push 补推 / pull 维护拉取）、feishu（正式库导出）、ima（outbox 投递包）、all |
+| `kb_export(target, direction, dry_run)` | feishu-feedback（push 补推 / pull 维护拉取）、feishu（单库导出）、ima（单 outbox）、repositories（一个主库与多个同步库）、all |
 
 ### steward_inbox_resolve 动作语义
 

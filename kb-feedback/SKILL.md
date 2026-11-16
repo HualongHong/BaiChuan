@@ -7,7 +7,7 @@ description: 鸿雁（HongYan）客户端反馈采集技能。引导代理识别
 
 ## 职责边界
 
-- **只写** `feedback-inbox/`（本地暂存，不入 git 远端）与 `.steward/ledger.jsonl`（使用遥测）。
+- **只写** `feedback-inbox/`（本地暂存，不入 git 远端）与 `.steward/ledger.jsonl`（使用遥测）。运行目录由 `HONGYAN_RUNTIME_DIR` 指定，默认兼容使用套件根目录。
 - **无权写** `candidates/` 与 `knowledge/`——所有新知识必须经 feedback 入口，由 `kb-steward` 甄别、人类确认后入库。
 - feedback 的规范对外出口是可配置的**飞书 feedback 专用文件夹**：`submit_feedback` 写入后即推送；**只有在维护时**才由飞书拉回本地（由 `kb-steward` 的 `steward_run(scope=triage)` 触发）。
 - feedback 不写入 ima，不入 git 远端。

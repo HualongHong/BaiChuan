@@ -6,16 +6,16 @@ ima 无稳定批量写入 API，生成本地导入包 + runbook，由人工/客�
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 from .. import config as cfgmod
 from ..entries import iter_entries, read_entry, rel
 from ..paths import Layout
+from ..security import redact_sensitive
 
 RUNBOOK = """# ima 导入 Runbook（HongYan 导出包）
 
-本目录由 `kb_export(target=ima)` 生成，内容为 Git 主库 knowledge/ 的纯 Markdown 副本
+本目录由 `kb_export(target=ima)` 生成，内容为 Git 主库 knowledge/ 的脱敏 Markdown 副本
 （保留 YAML frontmatter，目录结构 = domain 路径）。
 
 导入步骤（任选其一）：
@@ -27,13 +27,22 @@ RUNBOOK = """# ima 导入 Runbook（HongYan 导出包）
 """
 
 
-def export_ima(root: str | Path, dry_run: bool = True) -> dict:
+def export_ima(root: str | Path, dry_run: bool = True,
+               outbox_override: str | Path | None = None) -> dict:
     lay = Layout(root)
     cfg = cfgmod.load_config(root)
-    outbox = lay.root / (cfg.get("export", {}).get("ima_outbox") or "connectors/ima/outbox/")
+    outbox_value = outbox_override or (cfg.get("export", {}).get("ima_outbox") or "connectors/ima/outbox/")
+    outbox = Path(outbox_value)
+    if not outbox.is_absolute():
+        outbox = lay.runtime / outbox
     files = [p for p in iter_entries(root, subdirs=("knowledge",))]
     planned = [rel(root, p) for p in files]
-    summary = {"outbox": str(outbox.relative_to(lay.root)), "files": planned, "written": [], "dry_run": dry_run}
+    try:
+        outbox_display = str(outbox.relative_to(lay.runtime))
+    except ValueError:
+        outbox_display = str(outbox)
+    summary = {"outbox": outbox_display, "files": planned, "written": [],
+               "redacted": [], "dry_run": dry_run}
     if dry_run:
         return summary
     outbox.mkdir(parents=True, exist_ok=True)
@@ -43,7 +52,11 @@ def export_ima(root: str | Path, dry_run: bool = True) -> dict:
         rel_out = Path(rel(root, p)).relative_to("knowledge")
         target = outbox / rel_out
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(p, target)
+        source_text = p.read_text(encoding="utf-8")
+        output_text = redact_sensitive(source_text)
+        target.write_text(output_text, encoding="utf-8")
+        if output_text != source_text:
+            summary["redacted"].append(rel(root, p))
         manifest.append({
             "file": rel_out.as_posix(),
             "id": fm.get("id"),
@@ -52,7 +65,11 @@ def export_ima(root: str | Path, dry_run: bool = True) -> dict:
             "lifecycle": fm.get("lifecycle"),
             "updated": fm.get("updated"),
         })
-        summary["written"].append(str(target.relative_to(lay.root)))
+        try:
+            written = str(target.relative_to(lay.runtime))
+        except ValueError:
+            written = str(target)
+        summary["written"].append(written)
     (outbox / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (outbox / "RUNBOOK.md").write_text(RUNBOOK, encoding="utf-8")

@@ -20,6 +20,7 @@ from hongyan.feishu import FeishuClient, FeishuError
 from hongyan.feishu_feedback import push_feedback
 from hongyan.paths import find_root
 from hongyan.schema import ISSUE_TYPES, USAGE_EVENTS
+from hongyan.security import redact_sensitive
 
 ROOT = find_root()
 
@@ -78,7 +79,7 @@ def submit_feedback(
             sync_note = "已推送飞书 feedback 专用文件夹"
         except Exception as e:  # 推送失败不阻断提交
             fbmod.mark(path, sync_status="failed")
-            sync_note = f"推送失败（已标记 failed，可经 kb_export 补推）: {e}"
+            sync_note = f"推送失败（已标记 failed，可经 kb_export 补推）: {redact_sensitive(str(e))}"
     return f"feedback 已受理：{fid}（{sync_note}）"
 
 

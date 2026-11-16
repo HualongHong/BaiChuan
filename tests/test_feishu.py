@@ -85,3 +85,28 @@ def test_pulled_never_repushed(repo):
     pull_feedback(repo, FeishuClient(app_id="fake", app_secret="fake", transport=fake), cfg, dry_run=False)
     s = push_feedback(repo, FeishuClient(app_id="fake", app_secret="fake", transport=fake), cfg, dry_run=False)
     assert s["would_push"] == []
+
+
+def test_tenant_token_from_environment_skips_auth_request(monkeypatch):
+    from conftest import FakeFeishu
+
+    fake = FakeFeishu()
+    monkeypatch.setenv("FEISHU_TENANT_ACCESS_TOKEN", "temporary-test-token")
+    client = FeishuClient(transport=fake)
+    assert client.tenant_token() == "temporary-test-token"
+    assert fake.calls == []
+
+
+def test_push_redacts_sensitive_feedback(repo, make_feedback):
+    from conftest import FakeFeishu
+
+    make_feedback(scenario="包含 token=scenario-secret 的反馈",
+                  raw_context="api_key=context-secret")
+    fake = FakeFeishu()
+    client = FeishuClient(app_id="fake", app_secret="fake", transport=fake)
+    push_feedback(repo, client, _cfg(repo), dry_run=False)
+
+    sent = "\n".join("\n".join(lines) for lines in fake.docs.values())
+    assert "scenario-secret" not in sent
+    assert "context-secret" not in sent
+    assert "[REDACTED]" in sent

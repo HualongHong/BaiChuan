@@ -59,5 +59,5 @@ def import_files(root: str | Path, files: list[tuple[str, str]],
     for ref, text in todo:
         rec = md_to_record(text, source_agent, ref)
         path = fbmod.write_feedback(root, rec, feedback_id=content_feedback_id(text))
-        summary["imported"].append(str(path.relative_to(lay.root)))
+        summary["imported"].append(str(path.relative_to(lay.runtime)))
     return summary

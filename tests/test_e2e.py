@@ -11,6 +11,7 @@ import pytest
 
 from hongyan.entries import read_entry
 from hongyan.paths import Layout
+from hongyan.validate import main as validate_main
 
 SERVER = Path(__file__).resolve().parent.parent / "kb-steward" / "server.py"
 
@@ -145,3 +146,60 @@ def test_mit_self_authored_case(repo, steward):
     manifest_path = repo / "connectors/ima/outbox/manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert [item["id"] for item in manifest] == [fm["id"]]
+
+
+def test_multi_repository_export_via_server(repo, steward, make_entry, monkeypatch):
+    make_entry(title="多仓库入口", body="正文", eid="kb_000000000105")
+    repositories = [
+        {"name": "main", "role": "primary", "type": "ima", "outbox": "outbox/main"},
+        {"name": "mirror-a", "role": "sync", "type": "ima", "outbox": "outbox/mirror-a"},
+        {"name": "mirror-b", "role": "sync", "type": "ima", "outbox": "outbox/mirror-b"},
+    ]
+    monkeypatch.setenv("HONGYAN_KB_REPOSITORIES", json.dumps(repositories))
+
+    dry = steward.kb_export("repositories", "push", True)
+    assert '"status": "planned"' in dry
+    assert not (repo / "outbox/main/manifest.json").exists()
+
+    result = steward.kb_export("all", "push", False)
+    assert "[repositories]" in result and '"failed": 0' in result
+    for name in ("main", "mirror-a", "mirror-b"):
+        manifest = json.loads((repo / f"outbox/{name}/manifest.json").read_text(encoding="utf-8"))
+        assert manifest[0]["id"] == "kb_000000000105"
+
+
+def test_external_runtime_full_pipeline(repo, steward, make_feedback, monkeypatch, tmp_path):
+    runtime = tmp_path / "hongyan-runtime"
+    monkeypatch.setenv("HONGYAN_RUNTIME_DIR", str(runtime))
+    lay = Layout(repo)
+    monkeypatch.setattr(steward, "LAY", lay)
+    make_feedback(issue_type="missing", scenario="python 外部工作区测试",
+                  suggested_fix="记录外部工作区经验")
+
+    steward.steward_run("triage", True)
+    assert not list(lay.candidates.rglob("*.md"))
+    steward.steward_run("triage", False)
+
+    candidates = list(lay.candidates.rglob("*.md"))
+    assert len(candidates) == 1
+    assert not list((repo / "candidates").rglob("*.md"))
+    assert not list((repo / "feedback-inbox").glob("*.json"))
+    assert (runtime / ".git").is_dir()
+    tags = subprocess.run(["git", "tag", "--list"], cwd=runtime,
+                          capture_output=True, text=True, check=True).stdout
+    assert "pre-steward-" in tags
+
+    inbox = json.loads(steward.steward_inbox())
+    candidate_path = inbox["pending_candidates"][0]["path"]
+    steward.steward_inbox_resolve(candidate_path, "promote")
+    promoted = list(lay.knowledge.rglob("*.md"))
+    assert len(promoted) == 1
+    assert read_entry(promoted[0])[0]["lifecycle"] == "active"
+    assert not list((repo / "knowledge").rglob("*.md"))
+
+    steward.kb_export("ima", "push", False)
+    assert (lay.runtime / "connectors/ima/outbox/manifest.json").is_file()
+    assert not (repo / "connectors/ima/outbox/manifest.json").exists()
+    assert (lay.reports / "latest.json").is_file()
+    assert not (repo / ".steward/reports/latest.json").exists()
+    assert validate_main(["--root", str(repo)]) == 0

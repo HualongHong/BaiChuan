@@ -53,14 +53,16 @@ def iter_entries(root: str | Path, subdirs=("knowledge", "candidates")) -> list[
     lay = Layout(root)
     out: list[Path] = []
     for sd in subdirs:
-        base = lay.root / sd
+        base = lay.runtime / sd
         if base.is_dir():
             out.extend(sorted(base.rglob("*.md")))
     return out
 
 
 def rel(root: str | Path, path: str | Path) -> str:
-    return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    from .paths import Layout
+
+    return Path(path).resolve().relative_to(Layout(root).runtime).as_posix()
 
 
 _slug_re = re.compile(r"[^0-9a-zA-Z\u4e00-\u9fff]+")

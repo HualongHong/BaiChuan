@@ -1,7 +1,7 @@
 """正式飞书知识库导出：knowledge/<domain>/ → 飞书 wiki 空间。
 
 - 每个 domain 一个父节点（标题 【domain】）；
-- 每条目一个子节点（docx），内容为 Markdown 源文本；
+- 每条目一个子节点（docx），内容为脱敏后的 Markdown 文本；
 - 按 entry `updated` 增量更新（docx 整文替换）；lifecycle 变 stale/archived 时标题加
   【已下线】前缀（恢复 active 时自动摘除）。
 - 同步映射存 .steward/sync-state.json 的 "kb" 键。
@@ -16,6 +16,7 @@ from ..entries import iter_entries, read_entry, rel
 from ..feishu import FeishuClient, FeishuError
 from ..feishu_feedback import _load_state, _save_state
 from ..paths import Layout
+from ..security import redact_sensitive
 
 OFFLINE_PREFIX = "【已下线】"
 
@@ -26,18 +27,19 @@ def _node_of(data: dict) -> dict:
 
 def _entry_lines(fm: dict, body: str) -> list[str]:
     head = [f"{k}: {v}" for k, v in fm.items()]
-    return ["---", *head, "---", "", *body.splitlines()]
+    text = "\n".join(["---", *head, "---", "", body])
+    return redact_sensitive(text).splitlines()
 
 
 def export_kb(root: str | Path, client: FeishuClient, cfg: dict,
-              dry_run: bool = True) -> dict:
+              dry_run: bool = True, state_key: str = "kb") -> dict:
     lay = Layout(root)
     sid = (cfg.get("feishu") or {}).get("knowledge_space_id", "")
     if not sid:
         raise FeishuError("未配置 feishu.knowledge_space_id（kb-config.yaml），正式库导出已跳过")
     state = _load_state(lay)
-    kb: dict = state.setdefault("kb", {})
-    dom_nodes: dict = state.setdefault("kb_domains", {})
+    kb: dict = state.setdefault(state_key, {})
+    dom_nodes: dict = state.setdefault(f"{state_key}_domains", {})
 
     entries = []
     for p in iter_entries(root, subdirs=("knowledge",)):
@@ -57,7 +59,9 @@ def export_kb(root: str | Path, client: FeishuClient, cfg: dict,
         eid = fm.get("id", "")
         rec = kb.get(eid)
         offline = fm.get("lifecycle") in {"stale", "archived"}
-        title = f"{OFFLINE_PREFIX}{fm.get('title', '')}" if offline else str(fm.get("title", ""))
+        raw_title = str(fm.get("title", ""))
+        title = f"{OFFLINE_PREFIX}{raw_title}" if offline else raw_title
+        title = redact_sensitive(title)
         if rec is None:
             plan["created"].append(eid)
             if not dry_run:

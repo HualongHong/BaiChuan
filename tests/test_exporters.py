@@ -82,3 +82,22 @@ def test_feishu_kb_skips_without_plan(repo, make_entry):
     plan = export_kb(repo, FeishuClient(app_id="fake", app_secret="fake", transport=fake), cfg, dry_run=False)
     assert plan["skipped"] == ["kb_0000000000f2"]
     assert len(fake.nodes) == before
+
+
+def test_exports_redact_sensitive_content(repo, make_entry):
+    from conftest import FakeFeishu
+
+    make_entry(title="脱敏条目", body="api_key=entry-secret", eid="kb_0000000000f3")
+    fake = FakeFeishu()
+    export_kb(repo, FeishuClient(app_id="fake", app_secret="fake", transport=fake),
+              _cfg_kb(repo), dry_run=False)
+    export_ima(repo, dry_run=False)
+
+    feishu_content = "\n".join("\n".join(lines) for lines in fake.docs.values())
+    ima_files = [p for p in (repo / "connectors/ima/outbox").rglob("*.md")
+                 if p.name != "RUNBOOK.md"]
+    ima_content = "\n".join(p.read_text(encoding="utf-8") for p in ima_files)
+    assert "entry-secret" not in feishu_content
+    assert "entry-secret" not in ima_content
+    assert "api_key=[REDACTED]" in feishu_content
+    assert "api_key=[REDACTED]" in ima_content

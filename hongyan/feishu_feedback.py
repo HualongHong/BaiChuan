@@ -16,6 +16,7 @@ from . import feedback as fbmod
 from .feishu import FeishuClient, FeishuError
 from .paths import Layout
 from .schema import new_id
+from .security import redact_sensitive
 
 STATE_VERSION = 1
 
@@ -46,7 +47,7 @@ def _require_space(cfg: dict) -> str:
 
 
 def _doc_lines(rec: dict) -> list[str]:
-    return [
+    lines = [
         f"feedback_id: {rec['feedback_id']}",
         f"issue_type: {rec['issue_type']}",
         f"source_agent: {rec['source_agent']}",
@@ -62,6 +63,7 @@ def _doc_lines(rec: dict) -> list[str]:
         "【原始上下文（已脱敏）】",
         rec.get("raw_context", "") or "（未提供）",
     ]
+    return [redact_sensitive(line) for line in lines]
 
 
 def _classify_external(text: str) -> str:
@@ -95,7 +97,7 @@ def push_feedback(root: str | Path, client: FeishuClient, cfg: dict,
 
     index_doc = state["feedback"].get("index_doc")
     for path, rec in todo:
-        title = f"{rec['feedback_id']} {(rec.get('scenario') or '')[:40]}".strip()
+        title = redact_sensitive(f"{rec['feedback_id']} {(rec.get('scenario') or '')[:40]}".strip())
         try:
             node = client.wiki_create_node(sid, title)
             node_token = node.get("node", {}).get("node_token") or node.get("node_token")
@@ -111,9 +113,9 @@ def push_feedback(root: str | Path, client: FeishuClient, cfg: dict,
                     "document_id": idx.get("node", {}).get("obj_token") or idx.get("obj_token"),
                 }
                 state["feedback"]["index_doc"] = index_doc
-            client.docx_append_text(index_doc["document_id"],
-                                    [f"{rec['feedback_id']} [{rec['issue_type']}] "
-                                     f"{(rec.get('scenario') or '')[:60]}"])
+            index_line = (f"{rec['feedback_id']} [{rec['issue_type']}] "
+                          f"{(rec.get('scenario') or '')[:60]}")
+            client.docx_append_text(index_doc["document_id"], [redact_sensitive(index_line)])
         except FeishuError as e:
             fbmod.mark(path, sync_status="failed")
             summary["failed"].append({"feedback_id": rec["feedback_id"], "error": str(e)})

@@ -61,7 +61,7 @@ def domain_path(cfg: dict, domain: str) -> Path | None:
         return None
     from .paths import Layout
 
-    return Layout(cfg["_root"]).root / decl["path"]
+    return Layout(cfg["_root"]).runtime / decl["path"]
 
 
 def domain_of_rel_path(cfg: dict, rel: str) -> str | None:

@@ -21,13 +21,16 @@ import hongyan.candidates as candidates
 import hongyan.config as cfgmod
 import hongyan.gitutil as gitutil
 import hongyan.triage as triage
+import hongyan.sync as syncer
 from hongyan import feedback as fbmod
 from hongyan.entries import bump_updated, iter_entries, read_entry, rel, write_entry
 from hongyan.exporters import feishu_kb, ima as ima_exporter
 from hongyan.feishu import FeishuClient, FeishuError
 from hongyan.feishu_feedback import pull_feedback, push_feedback
 from hongyan.paths import Layout, find_root
+from hongyan.repositories import registry_configured
 from hongyan.scanners import conflicts, duplicates, stale
+from hongyan.security import redact_sensitive
 
 ROOT = find_root()
 LAY = Layout(ROOT)
@@ -93,7 +96,7 @@ def steward_run(scope: str = "full", dry_run: bool = True) -> str:
 
     tag = None
     if not dry_run and scope in AUTO_TAG_SCOPES:
-        tag = gitutil.ensure_tag(ROOT, cfg["pre_merge_tag_prefix"])
+        tag = gitutil.ensure_tag(LAY.runtime, cfg["pre_merge_tag_prefix"])
 
     if scope in ("full", "triage"):
         sid = (cfg.get("feishu") or {}).get("feedback_space_id", "")
@@ -101,7 +104,7 @@ def steward_run(scope: str = "full", dry_run: bool = True) -> str:
             try:
                 results["pull"] = pull_feedback(ROOT, FeishuClient(), cfg, dry_run=dry_run)
             except Exception as e:
-                results["pull"] = {"error": str(e)}
+                results["pull"] = {"error": redact_sensitive(str(e))}
         else:
             results["pull"] = {"skipped": "未配置 feishu.feedback_space_id"}
         results["triage"] = triage.run_triage(ROOT, dry_run=dry_run)
@@ -231,17 +234,17 @@ def _resolve_review_item(item_path: Path, action: str, note: str, merged_content
                   "lifecycle": "candidate", "quality": 5, "source": "feedback"}
             write_entry(target, fm, merged_content)
             d["status"] = "resolved"
-            d["resolution"] = {"action": action, "note": note, "created": str(target.relative_to(LAY.root))}
+            d["resolution"] = {"action": action, "note": note, "created": str(target.relative_to(LAY.runtime))}
         else:
             if not entries:
                 return "错误：该条目缺少 entries 字段，无法 merge"
-            primary = LAY.root / entries[0]
+            primary = LAY.runtime / entries[0]
             fm, _ = read_entry(primary)
             bump_updated(fm)
             fm["lifecycle"] = "active"
             write_entry(primary, fm, merged_content)
             for other_rel in entries[1:]:
-                other = LAY.root / other_rel
+                other = LAY.runtime / other_rel
                 if other.exists():
                     target = LAY.archive_duplicates / other.name
                     other.replace(target)
@@ -252,7 +255,7 @@ def _resolve_review_item(item_path: Path, action: str, note: str, merged_content
         target_rel = entries[1] if len(entries) > 1 else (entries[0] if entries else None)
         if not target_rel:
             return "错误：该条目缺少 entries 字段"
-        p = LAY.root / target_rel
+        p = LAY.runtime / target_rel
         if not p.exists():
             return f"错误：条目不存在: {target_rel}"
         fm, body = read_entry(p)
@@ -285,7 +288,7 @@ def steward_inbox_resolve(item_id: str, action: str, note: str = "", merged_cont
     item_path = LAY.review_queue / f"{item_id}.json"
     if item_path.is_file():
         return _resolve_review_item(item_path, action, note, merged_content)
-    cand = LAY.root / item_id
+    cand = LAY.runtime / item_id
     if cand.is_file() and "candidates" in cand.parts:
         if action == "promote":
             r = candidates.promote(ROOT, item_id)
@@ -306,7 +309,7 @@ def verify_entry(entry_id: str) -> str:
     :param entry_id: 条目 id（kb_<12hex>）或相对路径
     """
     target: Path | None = None
-    p = LAY.root / entry_id
+    p = LAY.runtime / entry_id
     if p.is_file():
         target = p
     else:
@@ -328,7 +331,7 @@ def verify_entry(entry_id: str) -> str:
 def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True) -> str:
     """导出/同步：knowledge/ → 正式飞书知识库、ima outbox；feedback → 飞书专用文件夹。
 
-    :param target: feishu-feedback | feishu | ima | all
+    :param target: feishu-feedback | feishu | ima | repositories | all
     :param direction: push | pull（仅 feishu-feedback 支持 pull=维护时拉取）
     :param dry_run: 默认 true
     """
@@ -344,27 +347,39 @@ def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True
                 r = push_feedback(ROOT, FeishuClient(), cfg, dry_run=dry_run)
             out.append(f"[feishu-feedback:{direction}] {json.dumps(r, ensure_ascii=False, default=str)[:1200]}")
         except Exception as e:
-            out.append(f"[feishu-feedback] 跳过/失败: {e}")
+            out.append(f"[feishu-feedback] 跳过/失败: {redact_sensitive(str(e))}")
 
     def do_feishu_kb() -> None:
         try:
             r = feishu_kb.export_kb(ROOT, FeishuClient(), cfg, dry_run=dry_run)
             out.append(f"[feishu] {json.dumps(r, ensure_ascii=False)[:1200]}")
         except Exception as e:
-            out.append(f"[feishu] 跳过/失败: {e}")
+            out.append(f"[feishu] 跳过/失败: {redact_sensitive(str(e))}")
 
     def do_ima() -> None:
         r = ima_exporter.export_ima(ROOT, dry_run=dry_run)
         out.append(f"[ima] {json.dumps(r, ensure_ascii=False)[:1200]}")
 
+    def do_repositories() -> None:
+        try:
+            r = syncer.sync_knowledge(ROOT, cfg, dry_run=dry_run)
+            out.append(f"[repositories] {json.dumps(r, ensure_ascii=False)[:1200]}")
+        except Exception as e:
+            out.append(f"[repositories] 配置/同步失败: {redact_sensitive(str(e))}")
+
+    targets = ("feishu-feedback", "feishu", "ima", "repositories", "all")
+    if target not in targets:
+        return f"错误：target 必须是 {' | '.join(targets)}，当前 {target!r}"
+
+    use_registry = registry_configured()
     if target in ("feishu-feedback", "all"):
         do_feedback()
-    if target in ("feishu", "all"):
+    if target == "repositories" or (target == "all" and use_registry):
+        do_repositories()
+    if target == "feishu" or (target == "all" and not use_registry):
         do_feishu_kb()
-    if target in ("ima", "all"):
+    if target == "ima" or (target == "all" and not use_registry):
         do_ima()
-    if target not in ("feishu-feedback", "feishu", "ima", "all"):
-        return f"错误：target 必须是 feishu-feedback | feishu | ima | all，当前 {target!r}"
     return "\n".join(out) if out else "没有可执行的导出目标"
 
 

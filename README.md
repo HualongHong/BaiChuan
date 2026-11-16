@@ -72,6 +72,8 @@ python3 -c "import sys; sys.path.insert(0,'.'); from hongyan.importers.git impor
 
 密钥只通过环境变量注入，不要写入 `kb-config.yaml` 或 MCP 配置模板。`.env`、常见私钥文件、本地 MCP 配置、`feedback-inbox/` 与 `connectors/*/inbox/` 的暂存内容均已加入 `.gitignore`；裁决队列也不会复制反馈的 `raw_context` 原文。
 
+环境参数模板见 `.env.example`，完全虚构的开发参数见 `config/development.env.example`。真实参数必须放在仓库外；模型访问隔离、主库/同步库清单格式和外发脱敏边界见 [SECURITY.md](SECURITY.md)。
+
 ## 团队外成员如何提交反馈（无需 Git 权限）
 
 在飞书 feedback 专用文件夹中直接新建一篇文档，描述：遇到的问题场景、涉及的条目（如有）、期望的修正方向。维护者执行 `steward_run(scope="triage")` 时，这些文档会被自动拉回本地并进入甄别流水线（记录为 `source_agent=feishu-external`）。
@@ -88,6 +90,29 @@ python3 -m hongyan.importers.git  # 或编程调用 import_git(root, source, dry
 
 详见 `connectors/README.md`。
 
+## 本机运行工作区
+
+运行数据不属于技能套件，GitHub 不再跟踪 `archive/`、`candidates/`、`feedback-inbox/`、`review-queue/`、`knowledge/`、`.steward/` 或连接器 inbox/outbox。首次调用工具时会按需创建这些目录。
+
+在本机环境参数文件中设置工作区入口：
+
+```bash
+HONGYAN_RUNTIME_DIR=/absolute/path/to/HongYan-runtime
+```
+
+该变量与 API 参数一起放在仓库外的环境文件中，再由 MCP 客户端或 shell 加载。相对路径按套件根目录解析；不设置时兼容旧行为，使用套件根目录。外部工作区首次执行自动治理时会初始化独立的本地 Git 仓库并保存现有数据，用于 `pre-steward-*` 快照，不会自动推送。
+
+## 多仓库同步
+
+在进程环境中设置 `HONGYAN_KB_REPOSITORIES`（格式见 `.env.example`），清单必须包含一个 `primary` 和至少一个 `sync`，支持飞书、ima 和 Git 目标。本地 `knowledge/` 是内容源，主库与同步库均为导出目标。
+
+```text
+kb_export(target="repositories", dry_run=true)   # 预览全部启用目标
+kb_export(target="repositories", dry_run=false)  # 实际同步
+```
+
+配置清单后，`kb_export(target="all")` 也会执行多仓库同步；未配置时保留原有单库导出。各飞书空间的同步状态相互隔离，Git 目标只镜像 `knowledge/`，ima 目标分别生成 outbox。详见 [SECURITY.md](SECURITY.md#多仓库清单)。
+
 ## 目录结构
 
 ```
@@ -95,15 +120,19 @@ kb-config.yaml            # 领域/阈值/飞书配置（新增知识库只改�
 kb-steward/               # 治理技能（SKILL.md + stdio MCP server）
 kb-feedback/              # 采集技能（SKILL.md + stdio MCP server）
 hongyan/                  # 共享 Python 包（schema/triage/scanners/importers/exporters/feishu...）
+connectors/README.md      # 连接器操作说明
+mcp-config-examples/      # 三客户端 MCP 配置模板
+tests/                    # pytest 测试与端到端冒烟
+
+# 以下目录由 HONGYAN_RUNTIME_DIR 指定并在本机按需创建，不属于套件提交：
 knowledge/<domain>/       # 活跃知识库（唯一经人类确认后由 steward 写入）
 candidates/               # 甄别产出的候选（等待人工确认）
 review-queue/             # 冲突/语义近似/含糊反馈的裁决队列
-feedback-inbox/           # 反馈本地暂存（.gitignore，不入远端）
-archive/duplicates/       # 去重与否决归档（Git 历史可追溯）
+feedback-inbox/           # 反馈本地暂存
+archive/duplicates/       # 去重与否决归档
 .steward/                 # 报告/策略覆盖层/遥测台账/飞书同步映射
-connectors/               # 导入投递 inbox 与 ima 导出 outbox
-mcp-config-examples/      # 三客户端 MCP 配置模板
-tests/                    # pytest 测试与端到端冒烟
+connectors/*/inbox/       # 外部导入投递
+connectors/ima/outbox/    # ima 导出产物
 ```
 
 ## 条目 Schema（kb-v1）

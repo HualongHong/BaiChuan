@@ -1,6 +1,7 @@
 """Git 快照与追溯。"""
 from __future__ import annotations
 
+import os
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,9 +17,27 @@ def _git(root: Path, *args: str) -> str:
     return r.stdout.strip()
 
 
+def ensure_repo(root: str | Path) -> None:
+    """运行工作区不是 Git 仓库时独立初始化，避免快照落入技能代码仓库。"""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    if not (root / ".git").exists():
+        _git(root, "init", "-q")
+    head = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "HEAD"],
+                          capture_output=True)
+    if head.returncode != 0:
+        name = os.environ.get("HONGYAN_GIT_AUTHOR_NAME", "HongYan Runtime")
+        email = os.environ.get("HONGYAN_GIT_AUTHOR_EMAIL", "hongyan-runtime@users.noreply.github.com")
+        _git(root, "config", "user.name", name)
+        _git(root, "config", "user.email", email)
+        _git(root, "add", "-A")
+        _git(root, "commit", "--allow-empty", "-m", "chore: initialize HongYan runtime")
+
+
 def ensure_tag(root: str | Path, prefix: str) -> str:
     """在执行 safe_auto_apply 前打快照 tag（pre-steward-<ts>），已存在同秒 tag 时加后缀。"""
     root = Path(root)
+    ensure_repo(root)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
     tag = f"{prefix}{ts}"
     n = 0

@@ -41,7 +41,7 @@ def pending_list(root: str | Path) -> list[dict]:
 
 def promote(root: str | Path, candidate_rel_path: str, dry_run: bool = False) -> dict:
     lay = Layout(root)
-    src = lay.root / candidate_rel_path
+    src = lay.runtime / candidate_rel_path
     if not src.is_file():
         raise FileNotFoundError(f"候选不存在: {candidate_rel_path}")
     fm, body = read_entry(src)
@@ -49,7 +49,7 @@ def promote(root: str | Path, candidate_rel_path: str, dry_run: bool = False) ->
     decl = cfgmod.domains(cfgmod.load_config(root)).get(domain)
     if not decl:
         raise ValueError(f"domain {domain!r} 未在 kb-config.yaml 中声明")
-    target = lay.root / decl["path"] / src.name
+    target = lay.runtime / decl["path"] / src.name
     if not dry_run:
         target.parent.mkdir(parents=True, exist_ok=True)
         fm["lifecycle"] = "active"
@@ -61,7 +61,7 @@ def promote(root: str | Path, candidate_rel_path: str, dry_run: bool = False) ->
 
 def archive_candidate(root: str | Path, candidate_rel_path: str, dry_run: bool = False) -> dict:
     lay = Layout(root)
-    src = lay.root / candidate_rel_path
+    src = lay.runtime / candidate_rel_path
     target = lay.archive_duplicates / src.name
     if not dry_run:
         target.parent.mkdir(parents=True, exist_ok=True)

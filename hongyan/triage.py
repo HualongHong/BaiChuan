@@ -119,11 +119,11 @@ def run_triage(root: str | Path, dry_run: bool = True) -> dict:
             fm["supersedes"] = rec.get("target_entry", "")
 
         target_path = lay.candidates / domain.replace("/", "__") / name
-        summary["candidates"].append(str(target_path.relative_to(lay.root)))
+        summary["candidates"].append(str(target_path.relative_to(lay.runtime)))
         if not dry_run:
             target_path.parent.mkdir(parents=True, exist_ok=True)
             write_entry(target_path, fm, body)
-            fbmod.mark(path, triage_status="done", candidate_path=str(target_path.relative_to(lay.root)))
+            fbmod.mark(path, triage_status="done", candidate_path=str(target_path.relative_to(lay.runtime)))
 
     return summary
 

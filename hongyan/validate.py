@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .config import domains, load_config
-from .paths import find_root
+from .paths import Layout, find_root
 from .schema import validate_entry_file
 
 
@@ -18,12 +18,13 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     root = Path(args.root).resolve() if args.root else find_root()
+    lay = Layout(root)
     cfg = load_config(root)
     known = set(domains(cfg))
 
     files: list[Path] = []
     for item in args.paths:
-        p = (root / item).resolve()
+        p = (lay.runtime / item).resolve()
         if p.is_dir():
             files.extend(sorted(p.rglob("*.md")))
         elif p.is_file():
@@ -34,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     bad = 0
     for f in files:
         errs = validate_entry_file(f, known)
-        rel = f.relative_to(root) if f.is_relative_to(root) else f
+        rel = f.relative_to(lay.runtime) if f.is_relative_to(lay.runtime) else f
         if errs:
             bad += 1
             print(f"[FAIL] {rel}")

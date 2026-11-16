@@ -18,25 +18,31 @@ def find_root(start: str | os.PathLike | None = None) -> Path:
 
 
 class Layout:
-    """仓库内各目录/文件路径（root 为仓库根）。"""
+    """root 为套件/配置根目录，runtime 为本机运行工作区。"""
 
     def __init__(self, root: str | os.PathLike):
         self.root = Path(root).resolve()
         self.config = self.root / "kb-config.yaml"
-        self.knowledge = self.root / "knowledge"
-        self.candidates = self.root / "candidates"
-        self.review_queue = self.root / "review-queue"
-        self.feedback_inbox = self.root / "feedback-inbox"
-        self.archive = self.root / "archive"
+        runtime_env = os.environ.get("HONGYAN_RUNTIME_DIR", "").strip()
+        runtime = Path(runtime_env).expanduser() if runtime_env else self.root
+        if not runtime.is_absolute():
+            runtime = self.root / runtime
+        self.runtime = runtime.resolve()
+        self.knowledge = self.runtime / "knowledge"
+        self.candidates = self.runtime / "candidates"
+        self.review_queue = self.runtime / "review-queue"
+        self.feedback_inbox = self.runtime / "feedback-inbox"
+        self.archive = self.runtime / "archive"
         self.archive_duplicates = self.archive / "duplicates"
-        self.steward = self.root / ".steward"
+        self.steward = self.runtime / ".steward"
         self.reports = self.steward / "reports"
         self.policy = self.steward / "policy.yaml"
         self.ledger = self.steward / "ledger.jsonl"
         self.sync_state = self.steward / "sync-state.json"
-        self.connectors = self.root / "connectors"
+        self.connectors = self.runtime / "connectors"
 
     def ensure(self) -> None:
+        self.runtime.mkdir(parents=True, exist_ok=True)
         for d in (
             self.knowledge,
             self.candidates,
@@ -44,5 +50,8 @@ class Layout:
             self.feedback_inbox,
             self.archive_duplicates,
             self.reports,
+            self.connectors / "feishu" / "inbox",
+            self.connectors / "ima" / "inbox",
+            self.connectors / "ima" / "outbox",
         ):
             d.mkdir(parents=True, exist_ok=True)
