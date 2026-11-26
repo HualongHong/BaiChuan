@@ -21,7 +21,8 @@ DEFAULT_NAME = "team.yaml"
 
 def default_team() -> dict:
     return {"schema_version": TEAM_VERSION, "team": "", "purpose": "research",
-            "users": [], "hosts": [], "policy": {"conflict": "report-only"}}
+            "users": [], "hosts": [], "repositories": [],
+            "policy": {"conflict": "report-only", "audit": "metadata"}}
 
 
 def validate_team(data: dict) -> list[str]:
@@ -61,6 +62,29 @@ def validate_team(data: dict) -> list[str]:
     policy = data.get("policy", {})
     if policy.get("conflict", "report-only") not in ("report-only",):
         errs.append("policy.conflict 当前仅支持 report-only（不做自动合并）")
+    if policy.get("audit", "metadata") not in ("none", "metadata"):
+        errs.append("policy.audit 当前支持 none | metadata（写审计只记元数据）")
+    carriers_known = {"kb_entry", "table_record", "message", "ledger_state", "asset"}
+    modes = {"off", "push", "pull", "both"}
+    for i, repo in enumerate(data.get("repositories", []) or []):
+        if not isinstance(repo, dict):
+            errs.append(f"repositories[{i}] 必须是对象")
+            continue
+        repo_type = str(repo.get("type") or "")
+        if repo_type not in ("feishu", "git", "ima", "obsidian", "host", "bitable"):
+            errs.append(f"repositories[{i}].type 未支持: {repo_type!r}")
+        carriers = repo.get("carriers") or {}
+        if not isinstance(carriers, dict):
+            errs.append(f"repositories[{i}].carriers 必须是对象")
+            continue
+        for carrier, mode in carriers.items():
+            if carrier not in carriers_known:
+                errs.append(f"repositories[{i}] 未注册载体: {carrier}")
+            elif mode not in modes:
+                errs.append(f"repositories[{i}] 载体 {carrier} mode 非法: {mode}")
+        for auth in repo.get("authority", []) or []:
+            if carriers.get(auth) != "both":
+                errs.append(f"repositories[{i}] authority 载体必须声明 both: {auth}")
     return errs
 
 

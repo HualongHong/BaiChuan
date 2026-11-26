@@ -17,11 +17,21 @@ users:
     role: "external"
     key_env: "ROUTER_KEY_EXT1"
 
-# 多主机协同（WP5 使用）：节点经共享仓库交换载体，不直连。
+# 多主机协同：节点经共享仓库交换载体，不直连。
+# 同一时刻建议仅一个 owner；出现多个 owner 时系统报告并等待人工裁决（无自动选主）。
 hosts: []
 #  - node_id: "node-owner"
 #    role: "owner"            # owner | replica
-#    repositories: ["primary", "sync-1"]
+#    repositories: ["hub", "mirror"]
+
+# 团队视角的仓库角色矩阵（与 HONGYAN_KB_REPOSITORIES 清单配合使用；
+# 此处声明各仓库承载的载体与权威关系，便于跨团队复用时整组替换）。
+repositories: []
+#  - name: "hub"
+#    type: "host"
+#    carriers: { kb_entry: "both", ledger_state: "both" }
+#    authority: ["kb_entry"]
 
 policy:
   conflict: "report-only"     # 冲突一律报告人工裁决，不做自动合并
+  audit: "metadata"           # 写审计只记元数据（none | metadata）

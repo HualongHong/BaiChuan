@@ -1,0 +1,29 @@
+# 工程团队 team.yaml 模板：代码规范与故障知识库。
+# 真实副本放运行工作区；密钥只登记环境变量名。
+
+schema_version: "team-v1"
+team: "示例工程团队"
+purpose: "engineering"
+
+users:
+  - name: "技术负责人占位"
+    role: "pi"
+    key_env: "ROUTER_KEY_LEAD"
+  - name: "开发占位"
+    role: "member"
+    key_env: "ROUTER_KEY_DEV1"
+
+hosts: []
+
+repositories:
+  - name: "code-hub"
+    type: "git"
+    carriers: { kb_entry: "both", ledger_state: "both" }
+    authority: ["kb_entry", "ledger_state"]
+  - name: "runbook-table"
+    type: "bitable"
+    carriers: { table_record: "both" }
+
+policy:
+  conflict: "report-only"
+  audit: "metadata"

@@ -1,0 +1,26 @@
+# 写作团队 team.yaml 模板：风格规范与写作知识库。
+# 真实副本放运行工作区；密钥只登记环境变量名。
+
+schema_version: "team-v1"
+team: "示例写作团队"
+purpose: "writing"
+
+users:
+  - name: "主笔占位"
+    role: "pi"
+    key_env: "ROUTER_KEY_CHIEF"
+  - name: "供稿占位"
+    role: "external"
+    key_env: "ROUTER_KEY_CONTRIB1"
+
+hosts: []
+
+repositories:
+  - name: "vault-hub"
+    type: "obsidian"
+    carriers: { kb_entry: "both" }
+    authority: ["kb_entry"]
+
+policy:
+  conflict: "report-only"
+  audit: "metadata"
