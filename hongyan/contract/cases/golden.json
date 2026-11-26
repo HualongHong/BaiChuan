@@ -1,0 +1,117 @@
+{
+  "contract_version": "v1.0",
+  "source": "kb-steward/kb-feedback 真调（临时工作区，动态字段已 mask）",
+  "cases": [
+    {
+      "server": "kb-feedback",
+      "tool": "submit_feedback",
+      "arguments": {
+        "issue_type": "missing",
+        "scenario": "golden 基线调用 submit_feedback"
+      },
+      "response": "feedback 已受理：fb_<ID>（未配置飞书，仅本地暂存）"
+    },
+    {
+      "server": "kb-feedback",
+      "tool": "submit_feedback",
+      "arguments": {
+        "issue_type": "wrong-type",
+        "scenario": "golden 基线错误分支"
+      },
+      "response": "错误：issue_type 必须是 ['ambiguity', 'conflict', 'incorrect', 'missing', 'outdated'] 之一"
+    },
+    {
+      "server": "kb-feedback",
+      "tool": "record_usage",
+      "arguments": {
+        "entry_id": "kb_aabbccddeeff",
+        "event": "recalled"
+      },
+      "response": "已记录 kb_aabbccddeeff -> recalled"
+    },
+    {
+      "server": "kb-feedback",
+      "tool": "record_usage",
+      "arguments": {
+        "entry_id": "kb_aabbccddeeff",
+        "event": "wrong-event"
+      },
+      "response": "错误：event 必须是 ['overridden', 'recalled', 'retained'] 之一"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "steward_status",
+      "arguments": {},
+      "response": "{\n  \"feedback_待甄别\": 2,\n  \"candidates_待确认\": 0,\n  \"candidates_recommended\": 0,\n  \"review_queue_待裁决\": 0,\n  \"最近运行\": \"（无）\",\n  \"策略\": {\n    \"conflict_similarity_threshold\": 0.6,\n    \"stale_threshold_days\": 90,\n    \"pre_merge_tag_prefix\": \"pre-steward-\",\n    \"triage_default_domain\": \"domain\"\n  }\n}"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "steward_policy",
+      "arguments": {
+        "action": "get"
+      },
+      "response": "{\n  \"conflict_similarity_threshold\": 0.6,\n  \"stale_threshold_days\": 90,\n  \"pre_merge_tag_prefix\": \"pre-steward-\",\n  \"triage_default_domain\": \"domain\"\n}"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "steward_inbox",
+      "arguments": {},
+      "response": "{\n  \"review_items\": [],\n  \"pending_candidates\": []\n}"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "steward_inbox_resolve",
+      "arguments": {
+        "item_id": "no-such-item",
+        "action": "promote"
+      },
+      "response": "错误：找不到待裁决项或候选: no-such-item（用 steward_inbox 查看有效 id）"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "verify_entry",
+      "arguments": {
+        "entry_id": "kb_aabbccddeeff"
+      },
+      "response": "已恢复 active: knowledge/domain/golden-fixture.md（updated=<DATE>）"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "steward_report",
+      "arguments": {
+        "run_id": ""
+      },
+      "response": "尚无报告"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "steward_run",
+      "arguments": {
+        "scope": "candidates",
+        "dry_run": true
+      },
+      "response": "steward_run 完成：scope=candidates dry_run=True report=run-<TS>\n[candidates] []"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "kb_export",
+      "arguments": {
+        "target": "repositories",
+        "direction": "push",
+        "dry_run": true
+      },
+      "response": "[repositories] 配置/同步失败: 未配置 HONGYAN_KB_REPOSITORIES 多仓库清单"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "kb_import",
+      "arguments": {
+        "source": "obsidian",
+        "path": "",
+        "subdir": "",
+        "dry_run": true
+      },
+      "response": "导入失败: 未提供 Obsidian Vault 路径或 OBSIDIAN_VAULT_PATH"
+    }
+  ]
+}

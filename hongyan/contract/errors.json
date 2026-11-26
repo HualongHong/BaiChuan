@@ -1,0 +1,24 @@
+{
+  "contract_version": "v1.0",
+  "envelope": {
+    "success": "JSON 字符串（结构化结果）或单行确认文本",
+    "param_error": "以「错误：」前缀返回的单行文本，说明参数不合法（调用方修正后重试）",
+    "config_missing": "单行文本说明未配置项（如「未配置 HONGYAN_KB_REPOSITORIES 多仓库清单」）",
+    "unexpected": "未捕获异常不得直接透出；经 hongyan.security.redact_sensitive 脱敏后以错误形态返回"
+  },
+  "enums": {
+    "issue_type": ["ambiguity", "conflict", "incorrect", "missing", "outdated"],
+    "usage_event": ["overridden", "recalled", "retained"],
+    "steward_scope": ["candidates", "conflicts", "duplicates", "full", "stale", "triage"],
+    "kb_import_source": ["obsidian"],
+    "kb_export_target": ["all", "feishu-feedback", "feishu-kb", "ima", "obsidian", "repositories"],
+    "kb_export_direction": ["pull", "push"],
+    "feedback_channel": ["feishu-doc", "local"]
+  },
+  "retryability": [
+    {"condition": "飞书推送失败", "signal": "sync_status=failed", "retryable": true, "path": "kb_export(target=\"feishu-feedback\", direction=\"push\") 补推"},
+    {"condition": "参数校验失败（「错误：」前缀）", "signal": "枚举/非空校验不通过", "retryable": false},
+    {"condition": "未配置目标（飞书空间/仓库清单/Obsidian 路径）", "signal": "config_missing 文本", "retryable": false, "path": "修正环境变量或 kb-config.yaml 后重试"},
+    {"condition": "路由/访问被拒（ACCESS_DENIED）", "signal": "失败关闭，不降级", "retryable": false, "path": "核对 access key 与项目授权"}
+  ]
+}

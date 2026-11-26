@@ -1,0 +1,34 @@
+{
+  "contract_version": "v1.0",
+  "env": [
+    {"name": "HONGYAN_ROOT", "sensitive": false, "default": "find_root() 自 cwd 向上定位 kb-config.yaml", "used_by": "全部工具（工作区定位）"},
+    {"name": "HONGYAN_RUNTIME_DIR", "sensitive": false, "default": "未设置时回退 HONGYAN_ROOT", "used_by": "运行数据目录（Layout）"},
+    {"name": "HONGYAN_MODEL_API_KEY", "sensitive": true, "default": "", "used_by": "仅 MCP 客户端/网关；HongYan MCP 服务不读取"},
+    {"name": "HONGYAN_MODEL_BASE_URL", "sensitive": false, "default": "", "used_by": "仅 MCP 客户端/网关"},
+    {"name": "HONGYAN_MODEL_NAME", "sensitive": false, "default": "", "used_by": "仅 MCP 客户端/网关"},
+    {"name": "FEISHU_APP_ID", "sensitive": false, "default": "", "used_by": "飞书通道（FeishuClient）"},
+    {"name": "FEISHU_APP_SECRET", "sensitive": true, "default": "", "used_by": "飞书通道（tenant token 获取）"},
+    {"name": "FEISHU_TENANT_ACCESS_TOKEN", "sensitive": true, "default": "", "used_by": "飞书通道（可选短期 token，优先于 App 凭据）"},
+    {"name": "OBSIDIAN_VAULT_PATH", "sensitive": false, "default": "", "used_by": "kb_import(source=\"obsidian\") / kb_export(target=\"obsidian\")"},
+    {"name": "OBSIDIAN_MANAGED_DIR", "sensitive": false, "default": "HongYan", "used_by": "Obsidian 专属同步子目录"},
+    {"name": "HONGYAN_KB_REPOSITORIES", "sensitive": false, "default": "", "used_by": "kb_export(target=\"repositories\")；JSON 数组，恰好一个 primary + ≥1 sync"},
+    {"name": "HONGYAN_GIT_AUTHOR_NAME", "sensitive": false, "default": "HongYan Sync", "used_by": "git 同步提交身份"},
+    {"name": "HONGYAN_GIT_AUTHOR_EMAIL", "sensitive": false, "default": "hongyan-sync@example.invalid", "used_by": "git 同步提交身份"}
+  ],
+  "kb_config_keys": [
+    {"path": "schema_version", "required": true},
+    {"path": "domains.<name>.path", "required": true},
+    {"path": "domains.<name>.dedup_scope", "required": true},
+    {"path": "domains.<name>.promotion_threshold.{recall,retention}", "required": true},
+    {"path": "stale_threshold_days", "required": true},
+    {"path": "pre_merge_tag_prefix", "required": true},
+    {"path": "triage.default_domain", "required": true},
+    {"path": "triage.domain_hints", "required": true},
+    {"path": "triage.domain_type", "required": true},
+    {"path": "conflict_similarity_threshold", "required": true},
+    {"path": "feishu.feedback_space_id", "required": true},
+    {"path": "feishu.knowledge_space_id", "required": true},
+    {"path": "stale_check_repos", "required": true},
+    {"path": "export.ima_outbox", "required": true}
+  ]
+}
