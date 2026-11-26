@@ -60,9 +60,10 @@ def test_tools_frozen_schema_shape():
     names = [t["name"] for t in data["tools"]]
     assert len(names) == len(set(names)), "工具名重复"
     assert set(names) == {
-        "kb_export", "kb_import", "record_usage", "steward_inbox",
-        "steward_inbox_resolve", "steward_policy", "steward_report",
-        "steward_run", "steward_status", "submit_feedback", "verify_entry",
+        "feedback_query", "kb_export", "kb_import", "record_usage",
+        "steward_inbox", "steward_inbox_resolve", "steward_policy",
+        "steward_report", "steward_run", "steward_status",
+        "submit_feedback", "verify_entry",
     }
     for tool in data["tools"]:
         schema_keys = set(tool["inputSchema"].keys())

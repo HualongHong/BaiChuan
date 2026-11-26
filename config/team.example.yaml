@@ -1,0 +1,27 @@
+# 团队配置模板（team.yaml）：多用户协同的用户/角色/密钥引用登记。
+# 真实副本放运行工作区（HONGYAN_RUNTIME_DIR/team.yaml），不入 git；
+# 用户密钥只登记环境变量名（key_env），值由各自客户端注入，绝不写入本文件。
+
+schema_version: "team-v1"
+team: "示例研究团队"
+purpose: "research"          # research | engineering | writing | open
+
+users:
+  - name: "负责人占位"         # 真实姓名放运行工作区副本
+    role: "pi"                # pi | member | external
+    key_env: "ROUTER_KEY_PI"  # 该用户的 FEISHU_ROUTER_ACCESS_KEY 环境变量名
+  - name: "成员占位"
+    role: "member"
+    key_env: "ROUTER_KEY_MEMBER1"
+  - name: "外部协作者占位"
+    role: "external"
+    key_env: "ROUTER_KEY_EXT1"
+
+# 多主机协同（WP5 使用）：节点经共享仓库交换载体，不直连。
+hosts: []
+#  - node_id: "node-owner"
+#    role: "owner"            # owner | replica
+#    repositories: ["primary", "sync-1"]
+
+policy:
+  conflict: "report-only"     # 冲突一律报告人工裁决，不做自动合并

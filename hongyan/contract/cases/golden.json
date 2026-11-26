@@ -39,6 +39,23 @@
       "response": "错误：event 必须是 ['overridden', 'recalled', 'retained'] 之一"
     },
     {
+      "server": "kb-feedback",
+      "tool": "feedback_query",
+      "arguments": {
+        "channel": "router_queue"
+      },
+      "response": "{\n  \"count\": 0,\n  \"items\": []\n}"
+    },
+    {
+      "server": "kb-feedback",
+      "tool": "feedback_query",
+      "arguments": {
+        "channel": "router_queue",
+        "assigned_to": "不存在的人"
+      },
+      "response": "{\n  \"count\": 0,\n  \"items\": []\n}"
+    },
+    {
       "server": "kb-steward",
       "tool": "steward_status",
       "arguments": {},

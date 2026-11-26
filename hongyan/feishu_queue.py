@@ -68,6 +68,11 @@ def consume_router_queue(root: str | Path, repository: dict, port,
                     "source_agent": f"router:{project}",
                     "channel": "router_queue",
                 }
+                # 认领/分派字段透传（router 侧 ACL 语义；多用户协同过滤依据）
+                for optional in ("assigned_to", "claimed_by"):
+                    value = str(msg.get(optional) or "").strip()
+                    if value:
+                        rec[optional] = value
                 fbmod.write_feedback(root, rec)
             except Exception:
                 port.update_message_status(project, mid, "failed")

@@ -126,6 +126,8 @@ CASES: list[Case] = [
          {"issue_type": "wrong-type", "scenario": "golden 基线错误分支"}),
     Case("kb-feedback", "record_usage", {"entry_id": FIXTURE_ENTRY_ID, "event": "recalled"}),
     Case("kb-feedback", "record_usage", {"entry_id": FIXTURE_ENTRY_ID, "event": "wrong-event"}),
+    Case("kb-feedback", "feedback_query", {"channel": "router_queue"}),
+    Case("kb-feedback", "feedback_query", {"channel": "router_queue", "assigned_to": "不存在的人"}),
     # kb-steward（9 工具，dry_run/只读优先）
     Case("kb-steward", "steward_status", {}),
     Case("kb-steward", "steward_policy", {"action": "get"}),

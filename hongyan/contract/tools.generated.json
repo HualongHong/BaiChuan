@@ -188,6 +188,36 @@
       }
     },
     {
+      "name": "feedback_query",
+      "description": "查询 feedback-inbox 记录（只读）：多用户协同的认领/渠道视图。\n\n只回显元数据（不回显 raw_context 全文）；过滤条件均为可选前缀/精确匹配。\n\n:param channel: 按来源渠道过滤（local | feishu-doc | router_queue）\n:param assigned_to: 按认领人过滤（router 消息透传字段）\n:param issue_type: 按问题类型过滤（missing 等五种）\n:param limit: 返回条数上限（默认 20）\n",
+      "inputSchema": {
+        "properties": {
+          "channel": {
+            "default": "",
+            "title": "Channel",
+            "type": "string"
+          },
+          "assigned_to": {
+            "default": "",
+            "title": "Assigned To",
+            "type": "string"
+          },
+          "issue_type": {
+            "default": "",
+            "title": "Issue Type",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "feedback_queryArguments",
+        "type": "object"
+      }
+    },
+    {
       "name": "record_usage",
       "description": "记录条目使用遥测（候选排序提示数据源）。\n\n:param entry_id: 条目 id（kb_<12hex>）\n:param event: recalled（被检索引用）| retained（引用后保留）| overridden（引用后被纠正/覆盖）\n",
       "inputSchema": {

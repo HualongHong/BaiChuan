@@ -99,5 +99,41 @@ def record_usage(entry_id: str, event: str) -> str:
     return f"已记录 {entry_id} -> {event}"
 
 
+@mcp.tool()
+def feedback_query(channel: str = "", assigned_to: str = "", issue_type: str = "", limit: int = 20) -> str:
+    """查询 feedback-inbox 记录（只读）：多用户协同的认领/渠道视图。
+
+    只回显元数据（不回显 raw_context 全文）；过滤条件均为可选前缀/精确匹配。
+
+    :param channel: 按来源渠道过滤（local | feishu-doc | router_queue）
+    :param assigned_to: 按认领人过滤（router 消息透传字段）
+    :param issue_type: 按问题类型过滤（missing 等五种）
+    :param limit: 返回条数上限（默认 20）
+    """
+    import json as _json
+
+    rows = []
+    for _path, rec in fbmod.iter_feedback(ROOT):
+        if channel and rec.get("channel", "local") != channel:
+            continue
+        if assigned_to and str(rec.get("assigned_to") or "") != assigned_to:
+            continue
+        if issue_type and rec.get("issue_type") != issue_type:
+            continue
+        rows.append({
+            "feedback_id": rec.get("feedback_id", ""),
+            "issue_type": rec.get("issue_type", ""),
+            "channel": rec.get("channel", "local"),
+            "assigned_to": rec.get("assigned_to", ""),
+            "claimed_by": rec.get("claimed_by", ""),
+            "source_agent": rec.get("source_agent", ""),
+            "submitted_at": rec.get("submitted_at", ""),
+            "scenario": str(rec.get("scenario", ""))[:80],
+        })
+        if len(rows) >= max(1, min(int(limit), 200)):
+            break
+    return _json.dumps({"count": len(rows), "items": rows}, ensure_ascii=False, indent=2)
+
+
 if __name__ == "__main__":
     mcp.run()
