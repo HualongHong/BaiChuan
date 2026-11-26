@@ -1,15 +1,49 @@
-"""多知识库仓库清单解析与校验。"""
+"""多知识库仓库清单解析与校验（v2：载体化 + 仓库权威）。
+
+v2 变更（见 SPECS/distributed-sync.md WP2）：
+- 每仓库声明 carriers: {载体: off|push|pull|both}；缺省时按 v1 旧语义推导
+  （全部已注册平台载体 = push；primary 额外获得 authority 声明）；
+- authority: 该仓库作为权威源的载体列表（冲突人工裁决的参考依据）；
+- 新增 host 仓库类型：真实主机为 Hub 的形态（本地路径或 file://，全载体）。
+"""
 from __future__ import annotations
 
 import json
 import os
 import re
-from collections.abc import Mapping
 from urllib.parse import urlsplit
 
+from .carriers.base import MODES
+from .carriers.registry import known_carriers
+
 ROLES = {"primary", "sync"}
-TYPES = {"feishu", "git", "ima", "obsidian"}
+TYPES = {"feishu", "git", "ima", "obsidian", "host"}
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
+def _default_carriers(role: str) -> tuple[dict, list]:
+    """旧清单升级：v1 语义 = kb_entry 单向导出；authority 是纯 v2 语义，
+    不在升级时自动推断（权威源只能由用户显式声明 carriers+authority）。"""
+    return {"kb_entry": "push"}, []
+
+
+def _parse_carriers(raw: object, name: str, role: str) -> tuple[dict, list]:
+    if raw is None:
+        return _default_carriers(role)
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError(f"仓库 {name} 的 carriers 必须是非空对象")
+    carriers: dict[str, str] = {}
+    authority: list[str] = []
+    for carrier, mode in raw.items():
+        carrier = str(carrier).strip()
+        mode = str(mode).strip()
+        if carrier not in known_carriers():
+            raise ValueError(f"仓库 {name} 声明了未注册载体: {carrier}")
+        if mode not in MODES:
+            raise ValueError(f"仓库 {name} 的载体 {carrier} mode 必须是 {MODES} 之一")
+        if mode != "off":
+            carriers[carrier] = mode
+    return carriers, authority
 
 
 def parse_repositories(raw: str | list[dict]) -> list[dict]:
@@ -40,7 +74,7 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
         if role not in ROLES:
             raise ValueError(f"仓库 {name} 的 role 必须是 primary 或 sync")
         if repo_type not in TYPES:
-            raise ValueError(f"仓库 {name} 的 type 必须是 feishu、git、ima 或 obsidian")
+            raise ValueError(f"仓库 {name} 的 type 必须是 {sorted(TYPES)} 之一")
         enabled = repo.get("enabled", True)
         if not isinstance(enabled, bool):
             raise ValueError(f"仓库 {name} 的 enabled 必须是布尔值")
@@ -52,7 +86,7 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
                 raise ValueError(f"仓库 {name} 的 URL 不得包含用户名或密码")
         space_id = str(repo.get("space_id", "")).strip()
         vault = str(repo.get("vault", "")).strip()
-        managed_dir = str(repo.get("managed_dir", "HongYan")).strip()
+        managed_dir = str(repo.get("managed_dir", "HongYan")).strip() or "HongYan"
         if repo_type == "feishu" and not space_id:
             raise ValueError(f"飞书仓库 {name} 缺少 space_id")
         if repo_type == "git" and not url:
@@ -61,10 +95,28 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
             raise ValueError(f"ima 仓库 {name} 缺少 outbox 或 url")
         if repo_type == "obsidian" and not (vault or url):
             raise ValueError(f"Obsidian 仓库 {name} 缺少 vault 或 url")
+        if repo_type == "host" and not (url or vault):
+            raise ValueError(f"host 仓库 {name} 缺少 url（本地路径或 file:// 路径）")
+
+        carriers, carriers_authority = _parse_carriers(repo.get("carriers"), name, role)
+        authority = repo.get("authority")
+        if authority is None:
+            authority = carriers_authority
+        if not isinstance(authority, list) or not all(isinstance(a, str) for a in authority):
+            raise ValueError(f"仓库 {name} 的 authority 必须是载体名字符串数组")
+        unknown_auth = [a for a in authority if a not in known_carriers()]
+        if unknown_auth:
+            raise ValueError(f"仓库 {name} 的 authority 含未注册载体: {unknown_auth}")
+        not_both = [a for a in authority if carriers.get(a) != "both"]
+        if not_both:
+            raise ValueError(
+                f"仓库 {name} 的 authority 载体必须声明为 both（实际: "
+                f"{ {a: carriers.get(a, 'off') for a in not_both} }）")
 
         repo.update({"name": name, "role": role, "type": repo_type,
                      "space_id": space_id, "url": url, "enabled": enabled,
-                     "vault": vault, "managed_dir": managed_dir})
+                     "vault": vault, "managed_dir": managed_dir,
+                     "carriers": carriers, "authority": authority})
         repositories.append(repo)
         names.add(name)
 
@@ -78,7 +130,7 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
     return repositories
 
 
-def load_repositories(environ: Mapping[str, str] | None = None) -> list[dict]:
+def load_repositories(environ=None) -> list[dict]:
     env = os.environ if environ is None else environ
     raw = env.get("HONGYAN_KB_REPOSITORIES", "").strip()
     if not raw:

@@ -92,12 +92,22 @@ def load_server_module(name: str, path: Path) -> object:
 
 
 def load_servers(workspace: Path) -> dict:
-    """以 workspace 为 HONGYAN_ROOT 加载两个 server 模块（进程内仅此一套）。"""
+    """以 workspace 为 HONGYAN_ROOT 加载两个 server 模块（进程内仅此一套）。
+
+    环境变量在加载后即恢复原值，避免污染同进程其他测试/工具调用。
+    """
+    previous = os.environ.get("HONGYAN_ROOT")
     os.environ["HONGYAN_ROOT"] = str(workspace)
-    if str(REPO_ROOT) not in sys.path:
-        sys.path.insert(0, str(REPO_ROOT))
-    steward = load_server_module("kb_steward_server", REPO_ROOT / "kb-steward" / "server.py")
-    feedback = load_server_module("kb_feedback_server", REPO_ROOT / "kb-feedback" / "server.py")
+    try:
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        steward = load_server_module("kb_steward_server", REPO_ROOT / "kb-steward" / "server.py")
+        feedback = load_server_module("kb_feedback_server", REPO_ROOT / "kb-feedback" / "server.py")
+    finally:
+        if previous is None:
+            os.environ.pop("HONGYAN_ROOT", None)
+        else:
+            os.environ["HONGYAN_ROOT"] = previous
     return {"kb-steward": steward, "kb-feedback": feedback}
 
 

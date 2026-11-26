@@ -97,7 +97,7 @@
 - 本 SPEC 落为仓库内 `SPECS/distributed-sync.md` 并打勾 WP0；
 - 提交推送，作为干净基线。
 
-### WP1 契约化鸿雁工具面（~4h）
+### WP1 契约化鸿雁工具面（~4h）✅ 2026-11-26
 - 从 kb-steward/kb-feedback server 代码内省生成 `hongyan/contract/tools.json`、
   `errors.json`、`config.json`（schema 风格对齐 bridge/contract）；
 - `hongyan/contract/dump_tools.py` 再生产物；`tests/test_contract_drift.py`

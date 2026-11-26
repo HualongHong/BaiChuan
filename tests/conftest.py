@@ -19,7 +19,9 @@ def repo(tmp_path):
     root = tmp_path / "repo"
     shutil.copytree(SRC, root,
                     ignore=shutil.ignore_patterns(
-                        ".git", ".venv", "__pycache__", ".pytest_cache"))
+                        ".git", ".venv", "__pycache__", ".pytest_cache",
+                        "external",  # 本地参考项目目录（不入库、与工作区无关，体积大）
+                    ))
     # copytree 的 ignore 只匹配 basename：手动清空运行态目录
     for f in (root / "feedback-inbox").glob("*.json"):
         f.unlink()
