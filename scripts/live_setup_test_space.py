@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""测试专用飞书知识空间一键准备（幂等）。
+"""测试专用飞书知识空间校验与标记（幂等）。
 
-凭据经 scripts/live_inject.py 从 stdin 管道注入，不落盘。流程：
-  1. 列举空间，已存在同名空间则复用，否则创建；
-  2. 空间内没有节点时创建「联调标记」文档并追加一行内容，
-     已存在则只计数（不重复制造垃圾）；
-  3. 读回校验，证明 app 对该空间有写/读权限。
+背景：飞书「创建知识空间」接口（POST /wiki/v2/spaces）仅支持
+user_access_token，应用身份（tenant_access_token）无法建空间
+（见官方文档与 apifox API 参考）。因此测试空间由人工在飞书客户端创建，
+本脚本只做机器校验：
 
-输出 SETUP-*/TEST-SPACE-OK 行；space_id 是标识符不是秘密，可外发；
+  1. 用 --space-id / FEISHU_SPACE_ID 指定的测试空间列举节点（验证可读）；
+  2. 无「联调标记」节点则创建文档并追加一行校验内容（验证可写）；
+  3. 已有标记则读回内容确认（验证读）。
+
+凭据经 scripts/live_inject.py 从 stdin 管道注入，不落盘。输出
+SETUP-*/TEST-SPACE-OK 行；space_id 是标识符不是秘密，可外发；
 app secret 与 token 绝不打印。退出码 0 = 就绪。
 """
 from __future__ import annotations
 
+import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -20,49 +26,39 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from hongyan.feishu import FeishuClient, FeishuError  # noqa: E402
 
-SPACE_NAME = "鸿雁测试空间 HongYan-Test"
 MARKER_TITLE = "联调标记（可删）"
+WRITE_LINE = "HongYan 联调写入校验：本行由测试准备脚本写入。"
 
 
-def main() -> int:
-    client = FeishuClient()
-
-    try:
-        spaces = client.wiki_list_spaces()
-    except FeishuError as e:
-        print(f"SETUP-FAIL 1/3 list_spaces: {e}")
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="测试空间校验：验证应用对指定飞书空间的读写权限并留下联调标记")
+    ap.add_argument("--space-id", default=os.environ.get("FEISHU_SPACE_ID", ""),
+                    help="测试空间 id（默认取 FEISHU_SPACE_ID）")
+    args = ap.parse_args(argv)
+    if not args.space_id:
+        print("SETUP-FAIL 缺少 space_id：请先在飞书客户端创建测试空间，"
+              "把应用机器人加为空间成员（可编辑），再传 --space-id 或 FEISHU_SPACE_ID")
         return 1
-    hit = [s for s in spaces if s.get("name") == SPACE_NAME]
-    if hit:
-        space_id = hit[0]["space_id"]
-        print(f"SETUP-SPACE reused space_id={space_id}")
-    else:
-        try:
-            data = client.wiki_create_space(SPACE_NAME, "HongYan 测试专用，勿存放正式内容")
-        except FeishuError as e:
-            print(f"SETUP-FAIL 2/3 create_space: {e}")
-            print("提示：若为权限类错误码，请到开放平台给应用补 wiki:wiki 权限并重开发布")
-            return 1
-        space_obj = data.get("space") or data
-        space_id = space_obj.get("space_id", "")
-        print(f"SETUP-SPACE created space_id={space_id}")
 
+    client = FeishuClient()
     try:
-        nodes = client.wiki_list_nodes(space_id)
+        nodes = client.wiki_list_nodes(args.space_id)
     except FeishuError as e:
-        print(f"SETUP-FAIL 3/3 list_nodes: {e}")
+        print(f"SETUP-FAIL 1/3 list_nodes: {e}")
+        print("提示：若错误码表明无权限，请在空间设置里把应用机器人加为成员（可编辑）")
         return 1
 
     markers = [n for n in nodes if n.get("title") == MARKER_TITLE]
     if not markers:
         try:
-            node = client.wiki_create_node(space_id, MARKER_TITLE)
+            node = client.wiki_create_node(args.space_id, MARKER_TITLE)
             doc = node.get("obj_token", "")
             if doc:
-                client.docx_append_text(doc, ["HongYan 联调写入校验：本行由测试准备脚本写入。"])
+                client.docx_append_text(doc, [WRITE_LINE])
             print(f"SETUP-NODE created marker=ok nodes={len(nodes) + 1}")
         except FeishuError as e:
-            print(f"SETUP-FAIL 3/3 create_node: {e}")
+            print(f"SETUP-FAIL 2/3 create_node: {e}")
             return 1
     else:
         try:
@@ -72,7 +68,7 @@ def main() -> int:
             ok = False
         print(f"SETUP-NODE exists marker={'ok' if ok else 'unreadable'} nodes={len(nodes)}")
 
-    print(f"TEST-SPACE-OK space_id={space_id} name={SPACE_NAME}")
+    print(f"TEST-SPACE-OK space_id={args.space_id}")
     return 0
 
 

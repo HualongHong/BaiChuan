@@ -108,26 +108,28 @@ python3 scripts/live_inject.py --strict -- python3 scripts/live_check.py
 
 | 资源 | 名称 | 标识 | 创建方式 |
 |---|---|---|---|
-| 飞书 wiki 测试空间 | 鸿雁测试空间 HongYan-Test | （首跑后填 space_id） | `scripts/live_setup_test_space.py`，幂等 |
+| 飞书 wiki 测试空间 | 鸿雁测试空间 HongYan-Test | （建好后填 space_id） | 人工创建（见下） |
 
-一键创建/校验（在 dev-host 或客户端终端整段复制，盲打新 secret）：
+**为什么空间要人工创建**：飞书「创建知识空间」接口仅支持
+user_access_token（用户身份），不支持应用身份（tenant_access_token），
+与权限 scope 无关（[官方文档](https://open.feishu.cn/document/server-docs/docs/wiki-v2/space/create)、
+[API 参考](https://feishu.apifox.cn/api-10829904)）。步骤：
+
+1. 在飞书客户端知识库页面新建空间「鸿雁测试空间 HongYan-Test」；
+2. 空间设置 → 成员 → 把应用机器人加为成员（**可编辑**）；
+3. 复制空间 id（空间设置页 URL 末段数字），跑下面的校验命令。
+
+校验并打联调标记（幂等，可重复跑；在 dev-host 或客户端终端整段复制，
+盲打新 secret，`sp_填空间id` 换成第 3 步的 id）：
 
 ```bash
 read -rs -p "App Secret: " SEC; echo; \
-printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s"}' "$SEC" \
+printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s","FEISHU_SPACE_ID":"sp_填空间id"}' "$SEC" \
   | ssh user@dev-host "python3 /WORKSPACE/Dev/HongYan/scripts/live_inject.py -- python3 /WORKSPACE/Dev/HongYan/scripts/live_setup_test_space.py"; unset SEC
 ```
 
 在 dev-host 本机则去掉 `ssh user@dev-host "` 与结尾引号。成功标志：
-`TEST-SPACE-OK space_id=... name=鸿雁测试空间 HongYan-Test`。
-
-对已建空间做只读联调：
-
-```bash
-read -rs -p "App Secret: " SEC; echo; \
-printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s","FEISHU_SPACE_ID":"填space_id"}' "$SEC" \
-  | ssh user@dev-host "python3 /WORKSPACE/Dev/HongYan/scripts/live_inject.py"; unset SEC
-```
+`TEST-SPACE-OK space_id=...`。若报无权限错误，检查第 2 步的成员授权。
 
 ## 验证记录（2026-11-26，合成凭据）
 
