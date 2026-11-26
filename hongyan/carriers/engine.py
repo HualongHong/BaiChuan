@@ -56,6 +56,8 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
         or (a == "pull" and mode not in ("pull", "both")))
 
     new_base = dict(base)
+    push_items: dict[str, dict] = {}
+    pull_keys: list[str] = []
     for key, action in plan.items():
         if action == "conflict":
             continue  # 保留旧 base，等待人工裁决
@@ -69,25 +71,84 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
         want_pull = action == "pull" and mode in ("pull", "both")
         if not (want_push or want_pull):
             continue  # 方向被 mode 禁止：不做动作，base 维持
-        try:
-            if want_push:
-                canonical = driver.fetch_local(root, repository, carrier, key)
-                outcome = driver.push(root, repository, carrier, key, canonical,
-                                      dry_run=dry_run, client_factory=client_factory)
-                record["pushed"].append(key)
-                new_base[key] = local[key]
-            else:
-                canonical = driver.fetch(root, repository, carrier, key, client_factory)
-                outcome = driver.pull(root, repository, carrier, key, canonical,
-                                      dry_run=dry_run)
-                record["pulled"].append(key)
-                new_base[key] = remote[key]
-        except Exception as e:  # 单项失败不阻断其余条目
-            record.setdefault("item_errors", {})[key] = f"{type(e).__name__}: {e}"
-            new_base.pop(key, None)  # 状态未知：不记录 base，下次重判
-            continue
+        if want_push:
+            try:
+                push_items[key] = driver.fetch_local(root, repository, carrier, key)
+            except Exception as e:
+                record.setdefault("item_errors", {})[key] = f"{type(e).__name__}: {e}"
+                new_base.pop(key, None)  # 状态未知：不记录 base，下次重判
+        else:
+            pull_keys.append(key)
+
+    def note_error(key: str, err: str) -> None:
+        record.setdefault("item_errors", {})[key] = err
+        new_base.pop(key, None)  # 状态未知：不记录 base，下次重判
+
+    def count(key: str, outcome: str) -> None:
         if outcome in ("created", "updated", "skipped"):
             record[outcome] += 1
+
+    # push 批处理：有 push_many 且覆盖本载体的驱动一次完成
+    # （如 git 一次克隆一次提交），否则逐键走单条 push
+    if push_items:
+        if (carrier in getattr(driver, "batch_carriers", ())
+                and callable(getattr(driver, "push_many", None))):
+            try:
+                outcomes, errors = driver.push_many(
+                    root, repository, carrier, push_items, dry_run=dry_run,
+                    client_factory=client_factory)
+            except Exception as e:  # 批量通道整体失败：全部记为未决
+                for key in push_items:
+                    note_error(key, f"{type(e).__name__}: {e}")
+            else:
+                for key, outcome in outcomes.items():
+                    record["pushed"].append(key)
+                    new_base[key] = local[key]
+                    count(key, outcome)
+                for key, err in errors.items():
+                    note_error(key, err)
+        else:
+            for key, canonical in push_items.items():
+                try:
+                    outcome = driver.push(root, repository, carrier, key, canonical,
+                                          dry_run=dry_run, client_factory=client_factory)
+                except Exception as e:  # 单项失败不阻断其余条目
+                    note_error(key, f"{type(e).__name__}: {e}")
+                    continue
+                record["pushed"].append(key)
+                new_base[key] = local[key]
+                count(key, outcome)
+
+    # pull 批处理：有 pull_many 且覆盖本载体的驱动一次取回，否则逐键 fetch+pull
+    if pull_keys:
+        if (carrier in getattr(driver, "batch_carriers", ())
+                and callable(getattr(driver, "pull_many", None))):
+            try:
+                outcomes, errors = driver.pull_many(
+                    root, repository, carrier, pull_keys, dry_run=dry_run,
+                    client_factory=client_factory)
+            except Exception as e:
+                for key in pull_keys:
+                    note_error(key, f"{type(e).__name__}: {e}")
+            else:
+                for key, outcome in outcomes.items():
+                    record["pulled"].append(key)
+                    new_base[key] = remote[key]
+                    count(key, outcome)
+                for key, err in errors.items():
+                    note_error(key, err)
+        else:
+            for key in pull_keys:
+                try:
+                    canonical = driver.fetch(root, repository, carrier, key, client_factory)
+                    outcome = driver.pull(root, repository, carrier, key, canonical,
+                                          dry_run=dry_run)
+                except Exception as e:
+                    note_error(key, f"{type(e).__name__}: {e}")
+                    continue
+                record["pulled"].append(key)
+                new_base[key] = remote[key]
+                count(key, outcome)
 
     if record["conflicts"]:
         record["status"] = "conflict"

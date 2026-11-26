@@ -80,6 +80,7 @@ class GitDriver:
     carrier = "*"
     platform = "git"
     supports_pull = True
+    batch_carriers = ("kb_entry",)  # push_many/pull_many 仅覆盖 kb_entry
 
     # ---- 分派 ----
     def local_hashes(self, root, repository: dict, carrier: str) -> dict[str, str]:
@@ -167,25 +168,32 @@ class GitDriver:
             return self._push_ledger(repository, canonical, dry_run)
         raise ValueError(f"git 驱动不支持载体: {carrier}")
 
-    def _push_entry(self, root, repository: dict, key: str, canonical: dict,
-                    dry_run: bool) -> str:
+    def _write_one(self, base: Path, root, key: str, canonical: dict,
+                   dry_run: bool) -> str:
+        """在已就绪的工作副本上写一个条目；返回 created/updated/skipped。"""
         fm = dict(canonical.get("frontmatter") or {})
         fm["id"] = key
         body = str(canonical.get("body") or "").strip()
+        dest, existed = self._dest_for(base, root, key, fm)
+        if existed:
+            cur_fm, cur_body = read_entry(dest)
+            if canonical_hash({"frontmatter": cur_fm, "body": (cur_body or "").strip()}) \
+                    == canonical_hash(canonical):
+                return "skipped"
+        if not dry_run:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            write_entry(dest, fm, body)
+        return "updated" if existed else "created"
+
+    def _push_entry(self, root, repository: dict, key: str, canonical: dict,
+                    dry_run: bool) -> str:
         base = _local_git_dir(repository)
         if base is not None:
             _ensure_local_repo(base)
-            dest, existed = self._dest_for(base, root, key, fm)
-            if existed:
-                cur_fm, cur_body = read_entry(dest)
-                if canonical_hash({"frontmatter": cur_fm, "body": (cur_body or "").strip()}) \
-                        == canonical_hash(canonical):
-                    return "skipped"
-            if not dry_run:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                write_entry(dest, fm, body)
+            action = self._write_one(base, root, key, canonical, dry_run)
+            if not dry_run and action in ("created", "updated"):
                 _commit_push(base, None, f"hongyan sync: {key}", remote=None)
-            return "updated" if existed else "created"
+            return action
         # http(s)：浅克隆 → 写 → 提交 → 推送
         with tempfile.TemporaryDirectory(prefix="hongyan-git-rw-") as tmp:
             work = Path(tmp) / "repo"
@@ -196,17 +204,79 @@ class GitDriver:
                       f"origin/{branch}"], cwd=work) if _git(
                     ["ls-remote", "--heads", "origin", branch], cwd=work) else _git(
                     ["checkout", "-q", "-B", branch], cwd=work)
-            dest, existed = self._dest_for(work, root, key, fm)
-            if existed:
-                cur_fm, cur_body = read_entry(dest)
-                if canonical_hash({"frontmatter": cur_fm, "body": (cur_body or "").strip()}) \
-                        == canonical_hash(canonical):
-                    return "skipped"
-            if not dry_run:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                write_entry(dest, fm, body)
+            action = self._write_one(work, root, key, canonical, dry_run)
+            if not dry_run and action in ("created", "updated"):
                 _commit_push(work, branch, f"hongyan sync: {key}", remote="origin")
-            return "updated" if existed else "created"
+            return action
+
+    def push_many(self, root, repository: dict, carrier: str,
+                  items: dict[str, dict], dry_run: bool,
+                  client_factory=None) -> tuple[dict[str, str], dict[str, str]]:
+        """批量推送 kb_entry：一次克隆、一次提交/推送。返回 (outcomes, errors)。
+
+        单项失败不中断批量（该键记入 errors，base 由引擎剔除后下次重判）。
+        """
+        if carrier != "kb_entry":
+            raise ValueError(f"git 批量推送仅支持 kb_entry，当前 {carrier}")
+        outcomes: dict[str, str] = {}
+        errors: dict[str, str] = {}
+
+        def apply(work: Path) -> None:
+            for key, canonical in sorted(items.items()):
+                try:
+                    outcomes[key] = self._write_one(work, root, key, canonical, dry_run)
+                except Exception as e:  # 单项失败不阻断其余条目
+                    errors[key] = f"{type(e).__name__}: {e}"
+
+        base = _local_git_dir(repository)
+        if base is not None:
+            _ensure_local_repo(base)
+            apply(base)
+            if not dry_run and any(o in ("created", "updated") for o in outcomes.values()):
+                _commit_push(base, None,
+                             f"hongyan sync: {len(outcomes)} kb_entries", remote=None)
+            return outcomes, errors
+        with tempfile.TemporaryDirectory(prefix="hongyan-git-rw-") as tmp:
+            work = Path(tmp) / "repo"
+            _git(["clone", "--depth", "1", repository["url"], str(work)], cwd=Path(tmp))
+            branch = str(repository.get("branch") or "").strip() or None
+            if branch:
+                _git(["checkout", "-q", "-B", branch,
+                      f"origin/{branch}"], cwd=work) if _git(
+                    ["ls-remote", "--heads", "origin", branch], cwd=work) else _git(
+                    ["checkout", "-q", "-B", branch], cwd=work)
+            apply(work)
+            if not dry_run and any(o in ("created", "updated") for o in outcomes.values()):
+                _commit_push(work, branch,
+                             f"hongyan sync: {len(outcomes)} kb_entries", remote="origin")
+            return outcomes, errors
+
+    def pull_many(self, root, repository: dict, carrier: str, keys: list[str],
+                  dry_run: bool, client_factory=None) -> tuple[dict[str, str], dict[str, str]]:
+        """批量拉取 kb_entry：一次克隆取回全部键。返回 (outcomes, errors)。"""
+        if carrier != "kb_entry":
+            raise ValueError(f"git 批量拉取仅支持 kb_entry，当前 {carrier}")
+        outcomes: dict[str, str] = {}
+        errors: dict[str, str] = {}
+
+        def apply(src: Path) -> None:
+            for key in sorted(keys):
+                try:
+                    canonical = self._fetch_entry(src, key)
+                    outcomes[key] = kb_entry_local.pull(
+                        root, key, canonical, dry_run=dry_run)
+                except Exception as e:
+                    errors[key] = f"{type(e).__name__}: {e}"
+
+        base = _local_git_dir(repository)
+        if base is not None:
+            apply(base)
+            return outcomes, errors
+        with tempfile.TemporaryDirectory(prefix="hongyan-git-ro-") as tmp:
+            work = Path(tmp) / "repo"
+            _git(["clone", "--depth", "1", repository["url"], str(work)], cwd=Path(tmp))
+            apply(work)
+            return outcomes, errors
 
     @staticmethod
     def _dest_for(base: Path, root, key: str, fm: dict) -> tuple[Path, bool]:
