@@ -50,7 +50,7 @@ class HostDriver:
             return ledger_local.local_hashes(root)
         raise ValueError(f"host 驱动不支持载体: {carrier}")
 
-    def remote_hashes(self, repository: dict, carrier: str, client_factory=None) -> dict[str, str]:
+    def remote_hashes(self, root, repository: dict, carrier: str, client_factory=None) -> dict[str, str]:
         hub = _hub_dir(repository)
         if carrier == "kb_entry":
             return self._entry_hashes(hub)
@@ -63,7 +63,7 @@ class HostDriver:
             return {ledger_local.KEY: hashlib.sha256(ledger.read_bytes()).hexdigest()}
         raise ValueError(f"host 驱动不支持载体: {carrier}")
 
-    def fetch(self, repository: dict, carrier: str, key: str, client_factory=None):
+    def fetch(self, root, repository: dict, carrier: str, key: str, client_factory=None):
         hub = _hub_dir(repository)
         if carrier == "kb_entry":
             for p in sorted((hub / "knowledge").rglob("*.md")) if (hub / "knowledge").is_dir() else []:

@@ -89,7 +89,7 @@ class GitDriver:
             return ledger_local.local_hashes(root)
         raise ValueError(f"git 驱动不支持载体: {carrier}")
 
-    def remote_hashes(self, repository: dict, carrier: str, client_factory=None) -> dict[str, str]:
+    def remote_hashes(self, root, repository: dict, carrier: str, client_factory=None) -> dict[str, str]:
         base = _local_git_dir(repository)
         if base is not None:
             _ensure_local_repo(base)
@@ -111,7 +111,7 @@ class GitDriver:
             return {ledger_local.KEY: hashlib.sha256(ledger.read_bytes()).hexdigest()}
         raise ValueError(f"git 驱动不支持载体: {carrier}")
 
-    def fetch(self, repository: dict, carrier: str, key: str, client_factory=None):
+    def fetch(self, root, repository: dict, carrier: str, key: str, client_factory=None):
         base = _local_git_dir(repository)
         if carrier == "kb_entry":
             if base is not None:

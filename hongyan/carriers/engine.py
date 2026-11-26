@@ -45,7 +45,7 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
     base = state.base_for(st, repo_name, carrier)
 
     local = driver.local_hashes(root, carrier)
-    remote = driver.remote_hashes(repository, carrier, client_factory)
+    remote = driver.remote_hashes(root, repository, carrier, client_factory)
     keys = sorted(set(local) | set(remote))
     plan = {k: decide_action(local.get(k), remote.get(k), base.get(k)) for k in keys}
     record["conflicts"] = sorted(k for k, a in plan.items() if a == "conflict")
@@ -78,7 +78,7 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
                 record["pushed"].append(key)
                 new_base[key] = local[key]
             else:
-                canonical = driver.fetch(repository, carrier, key, client_factory)
+                canonical = driver.fetch(root, repository, carrier, key, client_factory)
                 outcome = driver.pull(root, repository, carrier, key, canonical,
                                       dry_run=dry_run)
                 record["pulled"].append(key)
@@ -96,6 +96,9 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
         record["status"] = "failed" if record["status"] == "ok" else record["status"]
 
     if not dry_run:
+        # 重读再写回：push/pull 驱动可能已把各自平台状态（如飞书节点映射）
+        # 写入同一文件，避免用过期快照覆盖。
+        st = state.load_bases(sync_state_path)
         state.set_base(st, repo_name, carrier, new_base)
         state.save_bases(sync_state_path, st)
     return record

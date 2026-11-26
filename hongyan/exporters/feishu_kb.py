@@ -2,16 +2,15 @@
 
 - 每个 domain 一个父节点（标题 【domain】）；
 - 每条目一个子节点（docx），内容为脱敏后的 Markdown 文本；
-- 按 entry `updated` 增量更新（docx 整文替换）；lifecycle 变 stale/archived 时标题加
-  【已下线】前缀（恢复 active 时自动摘除）。
-- 同步映射存 .steward/sync-state.json 的 "kb" 键。
+- 变化判定优先 canonical hash（state 记录），旧 state 回退 updated/lifecycle 字段；
+- lifecycle 变 stale/archived 时标题加【已下线】前缀（恢复 active 时自动摘除）。
+- 同步映射（含内容 hash）存 .steward/sync-state.json 的 "kb" 键。
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-from .. import config as cfgmod
+from ..carriers.base import canonical_hash
 from ..entries import iter_entries, read_entry, rel
 from ..feishu import FeishuClient, FeishuError
 from ..feishu_feedback import _load_state, _save_state
@@ -31,6 +30,50 @@ def _entry_lines(fm: dict, body: str) -> list[str]:
     return redact_sensitive(text).splitlines()
 
 
+def push_one(client: FeishuClient, sid: str, kb: dict, dom_nodes: dict,
+             fm: dict, body: str, dry_run: bool) -> str:
+    """推送单条条目（created/updated/offline/skipped）；hash 记入 kb 状态。
+
+    驱动与批量导出共用此实现，保证单一业务路径。
+    """
+    eid = fm.get("id", "")
+    rec = kb.get(eid)
+    canonical = canonical_hash({"frontmatter": fm, "body": (body or "").strip()})
+    offline = fm.get("lifecycle") in {"stale", "archived"}
+    raw_title = str(fm.get("title", ""))
+    title = f"{OFFLINE_PREFIX}{raw_title}" if offline else raw_title
+    title = redact_sensitive(title)
+
+    if rec is None:
+        if not dry_run:
+            domain = str(fm.get("domain", ""))
+            if domain not in dom_nodes:
+                node = _node_of(client.wiki_create_node(sid, f"【{domain}】"))
+                dom_nodes[domain] = node["node_token"]
+            parent = dom_nodes[domain]
+            node = _node_of(client.wiki_create_node(sid, title, parent_node_token=parent))
+            document_id = node["obj_token"]
+            client.docx_replace_text(document_id, _entry_lines(fm, body))
+            kb[eid] = {"node_token": node["node_token"], "document_id": document_id,
+                       "updated": fm.get("updated", ""), "lifecycle": fm.get("lifecycle", ""),
+                       "hash": canonical}
+        return "created"
+
+    if "hash" in rec:
+        changed = rec.get("hash") != canonical
+    else:  # 旧 state 兼容：无 hash 时按 updated/lifecycle 判定
+        changed = (rec.get("updated") != fm.get("updated")
+                   or rec.get("lifecycle") != fm.get("lifecycle"))
+    if not changed:
+        return "skipped"
+    if not dry_run:
+        client.wiki_update_node_title(sid, rec["node_token"], title)
+        client.docx_replace_text(rec["document_id"], _entry_lines(fm, body))
+        rec.update({"updated": fm.get("updated", ""), "lifecycle": fm.get("lifecycle", ""),
+                    "hash": canonical})
+    return "offline" if offline else "updated"
+
+
 def export_kb(root: str | Path, client: FeishuClient, cfg: dict,
               dry_run: bool = True, state_key: str = "kb") -> dict:
     lay = Layout(root)
@@ -41,46 +84,14 @@ def export_kb(root: str | Path, client: FeishuClient, cfg: dict,
     kb: dict = state.setdefault(state_key, {})
     dom_nodes: dict = state.setdefault(f"{state_key}_domains", {})
 
-    entries = []
+    plan = {"created": [], "updated": [], "skipped": [], "offline": [], "dry_run": dry_run}
     for p in iter_entries(root, subdirs=("knowledge",)):
         fm, body = read_entry(p)
-        entries.append((p, fm, body))
-
-    plan = {"created": [], "updated": [], "skipped": [], "offline": [], "dry_run": dry_run}
-
-    def ensure_domain_node(domain: str) -> str:
-        if domain in dom_nodes:
-            return dom_nodes[domain]
-        node = _node_of(client.wiki_create_node(sid, f"【{domain}】"))
-        dom_nodes[domain] = node["node_token"]
-        return node["node_token"]
-
-    for p, fm, body in entries:
-        eid = fm.get("id", "")
-        rec = kb.get(eid)
-        offline = fm.get("lifecycle") in {"stale", "archived"}
-        raw_title = str(fm.get("title", ""))
-        title = f"{OFFLINE_PREFIX}{raw_title}" if offline else raw_title
-        title = redact_sensitive(title)
-        if rec is None:
-            plan["created"].append(eid)
-            if not dry_run:
-                parent = ensure_domain_node(fm.get("domain", ""))
-                node = _node_of(client.wiki_create_node(sid, title, parent_node_token=parent))
-                document_id = node["obj_token"]
-                client.docx_replace_text(document_id, _entry_lines(fm, body))
-                kb[eid] = {"node_token": node["node_token"], "document_id": document_id,
-                           "updated": fm.get("updated", ""), "lifecycle": fm.get("lifecycle", "")}
-        else:
-            changed = rec.get("updated") != fm.get("updated") or rec.get("lifecycle") != fm.get("lifecycle")
-            if not changed:
-                plan["skipped"].append(eid)
-                continue
-            (plan["offline"] if offline else plan["updated"]).append(eid)
-            if not dry_run:
-                client.wiki_update_node_title(sid, rec["node_token"], title)
-                client.docx_replace_text(rec["document_id"], _entry_lines(fm, body))
-                rec.update({"updated": fm.get("updated", ""), "lifecycle": fm.get("lifecycle", "")})
+        action = push_one(client, sid, kb, dom_nodes, fm, body, dry_run)
+        plan["created" if action == "created"
+             else "offline" if action == "offline"
+             else "updated" if action == "updated"
+             else "skipped"].append(fm.get("id", ""))
     if not dry_run:
         _save_state(lay, state)
     return plan

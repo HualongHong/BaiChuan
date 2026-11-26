@@ -64,11 +64,12 @@ class CarrierDriver(Protocol):
         """item_key -> local canonical_hash。"""
         ...
 
-    def remote_hashes(self, repository: dict, carrier: str, client_factory) -> dict[str, str]:
+    def remote_hashes(self, root, repository: dict, carrier: str,
+                      client_factory) -> dict[str, str]:
         """item_key -> remote canonical_hash。"""
         ...
 
-    def fetch(self, repository: dict, carrier: str, key: str, client_factory):
+    def fetch(self, root, repository: dict, carrier: str, key: str, client_factory):
         """拉取远端条目的 canonical 形式（pull 用）。"""
         ...
 
