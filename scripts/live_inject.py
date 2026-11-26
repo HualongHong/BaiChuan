@@ -13,8 +13,10 @@ stdin 为一行 JSON 对象，键值均为字符串（通常由远端的 Windows
 保障（防御目标：磁盘持久化与跨用户可见性；同用户内存检视不在防御范围）：
 - 凭据只存在于本进程与子进程内存（环境变量），不创建或修改任何文件；
 - 子进程的 HOME / TMPDIR / XDG_CACHE_HOME / XDG_CONFIG_HOME / XDG_DATA_HOME
-  全部重定向到 /dev/shm 下 0700 私有目录（tmpfs，只驻留内存），运行结束即删，
-  任何库想写缓存/配置也只能落在内存里；
+  全部重定向到私有目录，运行结束即删，任何库想写缓存/配置也只能落在那里。
+  目录按平台分级：Linux 用 /dev/shm（tmpfs，只驻留内存，严格保证）；
+  macOS / Windows 无 tmpfs，回退系统临时目录并即时擦除（弱保证：数据可能
+  短暂经过 SSD，磨损均衡使其不可可靠清除）；`--strict` 可拒绝这种回退；
 - PYTHONDONTWRITEBYTECODE=1，不产生 .pyc；
 - 子进程 stdout/stderr 合并后逐行过滤，所有凭据值及其 URL 编码形态一律
   替换为 ***，防止转录/日志带走秘密；
@@ -38,6 +40,21 @@ import urllib.parse
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CMD = [sys.executable, os.path.join(REPO_ROOT, "scripts", "live_check.py")]
 MASK = "***"
+
+
+def private_dir(strict: bool = False) -> tuple[str, bool]:
+    """选私有目录，返回 (路径, 是否内存级保证)。
+
+    Linux 用 /dev/shm（tmpfs）；其余平台回退系统临时目录（弱保证）。
+    strict=True 时拒绝回退，直接退出。
+    """
+    if os.path.isdir("/dev/shm"):
+        return os.path.join("/dev/shm", f"hongyan-live-{os.getpid()}"), True
+    if strict:
+        raise SystemExit("[live_inject] 本平台无 /dev/shm，--strict 拒绝回退到磁盘临时目录")
+    import tempfile
+
+    return tempfile.mkdtemp(prefix=f"hongyan-live-{os.getpid()}-"), False
 
 
 def _load_secrets() -> dict[str, str]:
@@ -80,6 +97,8 @@ def _mask(data: bytes, maskers: list[tuple[bytes, bytes]]) -> bytes:
 
 def main() -> int:
     argv = sys.argv[1:]
+    strict = "--strict" in argv
+    argv = [a for a in argv if a != "--strict"]
     if argv and argv[0] == "--":
         argv = argv[1:]
     cmd = argv or DEFAULT_CMD
@@ -90,8 +109,11 @@ def main() -> int:
     if leaked:
         raise SystemExit(f"[live_inject] 凭据值出现在子进程 argv，拒绝启动: {leaked}")
 
-    shm = os.path.join("/dev/shm", f"hongyan-live-{os.getpid()}")
-    os.makedirs(shm, mode=0o700)
+    shm, in_memory = private_dir(strict)
+    if not in_memory:
+        print(f"[live_inject] 警告: 本平台无 /dev/shm，私有目录回退到 {shm}"
+              "（弱保证，结束后立即擦除）", file=sys.stderr)
+    os.makedirs(shm, mode=0o700, exist_ok=True)
     os.chmod(shm, 0o700)
 
     env = dict(os.environ)

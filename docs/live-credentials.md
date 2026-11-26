@@ -7,7 +7,7 @@
 ## 原理
 
 ```
-Windows 凭据管理器 ──读内存──> PowerShell 变量 ──管道──> ssh stdin
+Windows 凭据管理器 / macOS Keychain / Linux secret-tool ──读内存──> shell 变量 ──管道──> ssh stdin
         ──> 服务端 sshd stdin ──> scripts/live_inject.py（内存解析 JSON）
         ──> 子进程环境变量（HOME/TMPDIR/XDG 重定向到 /dev/shm 私有目录）
 ```
@@ -43,6 +43,39 @@ $payload | ssh <linux主机> "cd /WORKSPACE/Dev/HongYan && python3 scripts/live_
   不含任何秘密（秘密走 stdin 管道）；
 - 若愿以本地文件作中间态（会失去"两端都不落盘"的性质），把第二、三行换成
   `Get-Content .\live-env.json -Raw | ssh ...`。
+
+## 多端适配
+
+凭据存放侧（在哪台机器上发起注入，就从哪取秘密，均只读内存不落盘）：
+
+| 发起端 | 秘密来源 | 取值命令 |
+|---|---|---|
+| Windows | 凭据管理器 | `Get-StoredCredential -Target <名>` |
+| macOS | Keychain | `security find-generic-password -s <名> -w` |
+| Linux | libsecret / pass | `secret-tool lookup service <名>` |
+
+macOS 发起示例（ssh 到 Ubuntu 开发服务器）：
+
+```bash
+PAYLOAD=$(jq -nc --arg id "cli_填你的app_id" \
+  --arg sec "$(security find-generic-password -s feishu-router -w)" \
+  '{FEISHU_APP_ID:$id, FEISHU_APP_SECRET:$sec}')
+echo "$PAYLOAD" | ssh <linux主机> "cd /WORKSPACE/Dev/HongYan && python3 scripts/live_inject.py"
+unset PAYLOAD
+```
+
+测试执行侧（跑 `live_inject.py` 的那台机器）的保证等级：
+
+| 执行端 | 私有目录 | 保证等级 |
+|---|---|---|
+| Linux（含 Ubuntu 开发服务器） | `/dev/shm`（tmpfs） | 严格：只驻留内存 |
+| macOS / Windows | 系统临时目录 + 即时擦除 | 弱：数据可能短暂经过 SSD，磨损均衡使其不可可靠清除 |
+
+弱保证场景可加 `--strict` 让运行器直接拒绝回退（联调宁可不做，不留痕）：
+
+```bash
+python3 scripts/live_inject.py --strict -- python3 scripts/live_check.py
+```
 
 ## 变体
 

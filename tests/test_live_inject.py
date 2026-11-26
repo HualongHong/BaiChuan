@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -24,6 +26,49 @@ LIVE_CHECK = os.path.join(REPO_ROOT, "scripts", "live_check.py")
 
 SYNTH_ID = f"synth-id-{uuid.uuid4().hex[:12]}"
 SYNTH_SECRET = f"synth-secret-{uuid.uuid4().hex[:12]}"
+
+
+def _load_inject_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("live_inject_mod", INJECT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _no_shm(monkeypatch):
+    orig = os.path.isdir
+    monkeypatch.setattr(os.path, "isdir",
+                        lambda p: False if p == "/dev/shm" else orig(p))
+
+
+def test_private_dir_linux_is_memory_backed():
+    mod = _load_inject_module()
+    if not os.path.isdir("/dev/shm"):
+        pytest.skip("本机无 /dev/shm")
+    d, in_memory = mod.private_dir()
+    assert in_memory and d.startswith("/dev/shm/hongyan-live-")
+
+
+def test_private_dir_fallback_outside_linux(monkeypatch):
+    mod = _load_inject_module()
+    _no_shm(monkeypatch)
+    d, in_memory = mod.private_dir()
+    try:
+        assert not in_memory
+        assert d.startswith(tempfile.gettempdir())
+        assert os.path.isdir(d)  # mkdtemp 已建，权限 0700
+        assert (os.stat(d).st_mode & 0o777) == 0o700
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_private_dir_strict_refuses_fallback(monkeypatch):
+    mod = _load_inject_module()
+    _no_shm(monkeypatch)
+    with pytest.raises(SystemExit):
+        mod.private_dir(strict=True)
 
 
 def _run_inject(payload: dict, *cmd: str) -> subprocess.CompletedProcess:
