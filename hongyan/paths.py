@@ -55,3 +55,14 @@ class Layout:
             self.connectors / "ima" / "outbox",
         ):
             d.mkdir(parents=True, exist_ok=True)
+
+    def safe_join(self, rel: str) -> Path:
+        """把运行区内相对路径解析为绝对路径；越界即拒绝。
+
+        防御 MCP 工具面/清单注入的目录穿越：绝对路径与 .. 逃逸一律
+        抛 ValueError，调用方转为用户可读错误。
+        """
+        candidate = (self.runtime / rel).resolve()
+        if not candidate.is_relative_to(self.runtime):
+            raise ValueError(f"路径越界（必须位于运行区内）: {rel!r}")
+        return candidate

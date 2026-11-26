@@ -240,13 +240,16 @@ def _resolve_review_item(item_path: Path, action: str, note: str, merged_content
         else:
             if not entries:
                 return "错误：该条目缺少 entries 字段，无法 merge"
-            primary = LAY.runtime / entries[0]
+            try:
+                primary = LAY.safe_join(entries[0])
+                others = [LAY.safe_join(r) for r in entries[1:]]
+            except ValueError as e:
+                return f"错误：{e}"
             fm, _ = read_entry(primary)
             bump_updated(fm)
             fm["lifecycle"] = "active"
             write_entry(primary, fm, merged_content)
-            for other_rel in entries[1:]:
-                other = LAY.runtime / other_rel
+            for other in others:
                 if other.exists():
                     target = LAY.archive_duplicates / other.name
                     other.replace(target)
@@ -257,7 +260,10 @@ def _resolve_review_item(item_path: Path, action: str, note: str, merged_content
         target_rel = entries[1] if len(entries) > 1 else (entries[0] if entries else None)
         if not target_rel:
             return "错误：该条目缺少 entries 字段"
-        p = LAY.runtime / target_rel
+        try:
+            p = LAY.safe_join(target_rel)
+        except ValueError as e:
+            return f"错误：{e}"
         if not p.exists():
             return f"错误：条目不存在: {target_rel}"
         fm, body = read_entry(p)
@@ -287,10 +293,19 @@ def steward_inbox_resolve(item_id: str, action: str, note: str = "", merged_cont
     :param note: 裁决备注
     :param merged_content: merge 时的合并结果全文（必填）
     """
-    item_path = LAY.review_queue / f"{item_id}.json"
-    if item_path.is_file():
+    item_path: Path | None = None
+    try:
+        candidate_path = LAY.safe_join(f"review-queue/{item_id}.json")
+        if candidate_path.parent == LAY.review_queue:
+            item_path = candidate_path
+    except ValueError:
+        item_path = None
+    if item_path is not None and item_path.is_file():
         return _resolve_review_item(item_path, action, note, merged_content)
-    cand = LAY.runtime / item_id
+    try:
+        cand = LAY.safe_join(item_id)
+    except ValueError:
+        return f"错误：item_id 越界（必须位于运行区内）: {item_id!r}"
     if cand.is_file() and "candidates" in cand.parts:
         if action == "promote":
             r = candidates.promote(ROOT, item_id)
@@ -311,8 +326,11 @@ def verify_entry(entry_id: str) -> str:
     :param entry_id: 条目 id（kb_<12hex>）或相对路径
     """
     target: Path | None = None
-    p = LAY.runtime / entry_id
-    if p.is_file():
+    try:
+        p = LAY.safe_join(entry_id)
+    except ValueError:
+        p = None
+    if p is not None and p.is_file():
         target = p
     else:
         for f in iter_entries(ROOT, subdirs=("knowledge",)):
