@@ -12,6 +12,52 @@ import pytest
 SRC = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SRC))
 
+# 载体同步测试共用的最小工作区配置（单 domain，无飞书）
+WS_CONFIG = """schema_version: "kb-v1"
+domains:
+  domain:
+    path: "knowledge/domain/"
+    dedup_scope: "cross-domain"
+    promotion_threshold: { recall: 3, retention: 0.7 }
+stale_threshold_days: 90
+pre_merge_tag_prefix: "pre-steward-"
+triage:
+  default_domain: "domain"
+  domain_hints:
+    domain: []
+  domain_type:
+    domain: "domain-knowledge"
+conflict_similarity_threshold: 0.6
+feishu:
+  feedback_space_id: ""
+  knowledge_space_id: ""
+stale_check_repos: []
+export:
+  ima_outbox: "connectors/ima/outbox/"
+"""
+
+
+def make_ws_entry(eid: str, title: str, body: str = "正文") -> tuple[dict, str]:
+    return {
+        "id": eid, "convention": "kb-v1", "title": title,
+        "type": "domain-knowledge", "domain": "domain",
+        "tags": ["t"], "created": "2026-01-01", "updated": "2026-01-01",
+        "lifecycle": "active", "quality": 5, "source": "manual",
+    }, body
+
+
+@pytest.fixture
+def ws(tmp_path):
+    """载体同步测试的轻量工作区（区别于 repo fixture 的全量拷贝）。"""
+    from hongyan.entries import write_entry
+
+    root = tmp_path / "ws"
+    (root / "knowledge" / "domain").mkdir(parents=True)
+    (root / "kb-config.yaml").write_text(WS_CONFIG, encoding="utf-8")
+    fm, body = make_ws_entry("kb_111111111111", "条目一")
+    write_entry(root / "knowledge" / "domain" / "kb_111111111111_条目一.md", fm, body)
+    return root
+
 
 @pytest.fixture
 def repo(tmp_path):

@@ -33,6 +33,10 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
         record["status"] = "failed"
         record["error"] = f"平台 {repository['type']} 的载体 {carrier} 驱动未实现"
         return record
+    if mode in ("pull", "both") and not getattr(driver, "supports_pull", True):
+        record["status"] = "failed"
+        record["error"] = f"平台 {repository['type']} 的载体 {carrier} 不支持 pull（请改 mode 为 push）"
+        return record
 
     lay = Layout(root)
     sync_state_path = state_path or lay.sync_state
