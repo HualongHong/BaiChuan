@@ -35,3 +35,27 @@ WorkBuddy 的 Connector 规范要求一个包只配置一个 MCP Server，因此
 ## 验证边界
 
 仓库测试会校验 JSON/YAML 结构、WorkBuddy 表单引用和 Skill 同步，并通过真实 MCP 子进程完成协议握手与工具调用。未安装客户端的环境无法代替 TRAE、WorkBuddy、DSH 的真实版本兼容性测试；部署后应在各客户端中执行一次工具列表检查与 dry-run。
+
+## feishu_router 串联（多用户协同可选）
+
+研究团队的多用户队列/多维表格协同需要第三个服务：`routers/feishu_router/`。鸿雁的 `bitable` 仓库与 `kb_import(source="router_queue")` 以 MCP 客户端身份连接它（stdio 或 http）。
+
+```json
+{
+  "mcpServers": {
+    "feishu-router": {
+      "command": "python3",
+      "args": ["-m", "feishu_router", "--transport", "stdio"],
+      "cwd": "/absolute/path/to/HongYan/routers/feishu_router",
+      "env": {
+        "FEISHU_APP_ID": "cli_xxx",
+        "FEISHU_APP_SECRET": "xxx",
+        "FEISHU_ROUTER_REGISTRY_APP_TOKEN": "xxx",
+        "FEISHU_ROUTER_REGISTRY_TABLE_ID": "xxx"
+      }
+    }
+  }
+}
+```
+
+router 的契约（9 工具 / 8 错误码 / golden 基线）冻结在 `bridge/contract/`；启动参数与权限模型见其 `docs/PERMISSION_MODEL.md`。HongYan 侧通过 `FEISHU_ROUTER_ACCESS_KEY`（每用户一 key）+ `FEISHU_ROUTER_ENDPOINT`（http 端点，留空走 stdio）接入；密钥只走环境变量，详见 [SECURITY.md](../SECURITY.md)。

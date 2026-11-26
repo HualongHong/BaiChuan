@@ -158,7 +158,9 @@ def test_queue_dry_run_does_not_advance_status(ws, tmp_path):
     port.messages = [{"id": "m1", "text": "问题场景"}]
     repo = _bitable_repo()
     report = consume_router_queue(ws, repo, port, dry_run=True)
-    assert report["converted"] == ["m1"] and report["dry_run"]
+    assert report["dry_run"] and report["received"] == 0
+    # 原子认领语义：dry_run 不取队列，消息仍在、状态未推进、无 feedback
+    assert port.messages, "dry_run 不应消耗队列"
     assert port.status_log == []
     assert fbmod.iter_feedback(ws) == []
 

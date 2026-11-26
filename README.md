@@ -1,6 +1,8 @@
 # 鸿雁（HongYan）知识库治理与反馈技能套件
 
-鸿雁是一套「知识持续生长、治理机制稳定」的团队知识库体系：Markdown + YAML frontmatter（kb-v1）存于 Git 主库，按领域分目录（`knowledge/<domain>/`），通过一对 MCP 技能完成 **采集 → 甄别 → 确认 → 分发** 的全流程。机制与具体单位无关，可被任何团队直接复用。
+鸿雁是一套「知识持续生长、治理机制稳定」的**分布式多团队协同知识系统**：Markdown + YAML frontmatter（kb-v1）条目经**载体化同步**流向飞书空间、Git 远端、真实主机（host）与 Obsidian Vault，通过一对 MCP 技能完成 **采集 → 甄别 → 确认 → 分发** 的全流程，并经 feishu_router 桥接多维表格与群消息队列实现多用户进度协同。
+
+设计原则：**无中心**（不设团队 Hub，权威源是仓库本身，可实例化为飞书/GitHub/主机/Obsidian）、**载体类型动态化**（新平台 = 注册载体 + 驱动 + 声明，引擎核心零平台特判）、**契约驱动**（工具面冻结为 JSON + golden 基线 + 漂移检测）、**失败关闭**、**报告冲突不静默覆盖**、**删除不传播**。当前优先服务研究团队（飞书平台共享数据），机制与具体团队/平台无关，可被任何团队直接复用（三份团队模板见 `config/team*.example.yaml`）。
 
 ## 流水线（单一入口）
 
@@ -137,14 +139,26 @@ Obsidian 使用原生 Markdown + YAML frontmatter，无需安装插件。同步�
 
 ## 多仓库同步
 
-在进程环境中设置 `HONGYAN_KB_REPOSITORIES`（格式见 `.env.example`），清单必须包含一个 `primary` 和至少一个 `sync`，支持飞书、ima、Git 和 Obsidian 目标。本地 `knowledge/` 是内容源，主库与同步库均为导出目标。
+在进程环境中设置 `HONGYAN_KB_REPOSITORIES`（格式见 `.env.example`），清单必须包含一个 `primary` 和至少一个 `sync`，支持飞书、Git、真实主机（host）、ima、Obsidian 与 bitable（经 feishu_router）目标。
+
+**双轨语义**：仓库显式声明 `carriers` 时走载体引擎（三向哈希冲突检测、push/pull/both、ledger_state 台账同步）；未声明时保持 v1 单向导出行为（兼容旧配置）。
 
 ```text
 kb_export(target="repositories", dry_run=true)   # 预览全部启用目标
 kb_export(target="repositories", dry_run=false)  # 实际同步
 ```
 
-配置清单后，`kb_export(target="all")` 也会执行多仓库同步；未配置时保留原有单库导出。各飞书空间的同步状态相互隔离，Git 目标只镜像 `knowledge/`，ima 目标分别生成 outbox。详见 [SECURITY.md](SECURITY.md#多仓库清单)。
+配置清单后，`kb_export(target="all")` 也会执行多仓库同步。载体与权威语义、平台能力边界（飞书文档 push-only 等）详见 [SECURITY.md](SECURITY.md#多仓库清单v2载体化)。
+
+## 团队配置与多用户协同
+
+团队配置 `team.yaml` 放运行工作区（不入 git），模板见 `config/team*.example.yaml`（研究/工程/写作三份）：
+
+- `users`：PI/成员/外部协作者，每用户经 `key_env` 登记 router access key 的**环境变量名**（值不落盘）；
+- `hosts`：多主机节点登记（owner/replica，双 owner 报告不自动选主）；
+- `repositories`：团队视角的载体/权威矩阵；`policy.conflict: report-only`（不做自动合并）。
+
+多用户进度协同经 feishu_router 消息队列：群消息 `pending → processing → done/failed` 原子认领，`kb_import(source="router_queue")` 消费为 feedback（`channel=router_queue`，透传 `assigned_to`/`claimed_by`），`feedback_query` 按渠道/认领人查询。启动对齐用 `hongyan.node.node_bootstrap()`（dry-run 先行）。
 
 ## 目录结构
 
@@ -153,8 +167,14 @@ kb-config.yaml            # 领域/阈值/飞书配置（新增知识库只改�
 kb-steward/               # 治理技能（SKILL.md + stdio MCP server）
 kb-feedback/              # 采集技能（SKILL.md + stdio MCP server）
 hongyan/                  # 共享 Python 包（schema/triage/scanners/importers/exporters/feishu...）
+  carriers/             # 载体层：注册表、三向哈希引擎、host/git/feishu/obsidian/ima/bitable 驱动
+  contract/             # 工具面契约（tools/errors/config JSON + golden 基线 + 再生器）
+  team.py               # team.yaml 团队配置加载与校验
+  node.py               # 对等节点启动对齐（经共享仓库交换载体）
+  feishu_queue.py       # router 消息队列消费（pending → feedback → done/failed）
 routers/feishu_router/    # 多 Agent 飞书路由 MCP Server（源出 feishu-project-router，冻结态）
 bridge/                   # 路由冻结契约 + 六接缝 Protocol + MCP 客户端适配器
+config/team.example.yaml  # 研究团队团队配置模板（另有 engineering/writing 两份）
 SPECS/distributed-sync.md # 多团队分布式协同开发规格（WP0–WP7 施工清单）
 connectors/README.md      # 连接器操作说明
 mcp-config-examples/      # 三客户端 MCP 配置模板

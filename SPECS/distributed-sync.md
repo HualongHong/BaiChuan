@@ -152,7 +152,7 @@
 - 判据：双目录模拟两节点（经 git 仓与 host 目录）的对等同步/离线回线冲突
   报告参数化测试。
 
-### WP6 泛化团队配置（~3h）
+### WP6 泛化团队配置（~3h）✅ 2026-11-26
 - `team.yaml` schema：purpose（research/engineering/writing/open）、
   repositories 矩阵（平台类型 + carriers 声明 + authority）、users、hosts、
   policy（冲突裁决偏好、审计级别）；
@@ -160,7 +160,7 @@
   团队、写作团队；README「团队配置」章。
 - 判据：schema 校验 + 三模板可加载测试。
 
-### WP7 客户端、文档与验收（~2h）
+### WP7 客户端、文档与验收（~2h）✅ 2026-11-26
 - mcp-config-examples 补 router 串联示例；SECURITY.md 权限矩阵与失败关闭
   条款；README 愿景段更新（分布式多团队）；
 - e2e 验收：研究团队配置 dry-run 走通 载体同步 → 队列 → 反馈 闭环；真机

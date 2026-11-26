@@ -42,6 +42,12 @@ def consume_router_queue(root: str | Path, repository: dict, port,
     route = port.resolve_route(project)
     if not route.get("project_id"):
         raise ValueError(f"router 未解析到项目: {project}")
+    if dry_run:
+        # 契约为原子认领（pending→processing），没有回退路径：
+        # dry_run 不取队列，避免把消息卡在 processing。
+        return {"project_id": project, "dry_run": True, "received": 0,
+                "converted": [], "failed": [], "skipped_empty": 0,
+                "note": "队列为原子认领语义，dry_run 不预览内容"}
     messages = port.get_pending_messages(project, limit)
     report = {"project_id": project, "dry_run": dry_run,
               "received": len(messages), "converted": [], "failed": [],
