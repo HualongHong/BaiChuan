@@ -123,7 +123,7 @@
   按旧语义推导：全部 kb_entry push，primary 升级 authority 声明）。
 - 判据：载体×模式×冲突矩阵参数化测试全绿；旧清单兼容测试；84 基线不回退。
 
-### WP3 飞书协作通道（~5h）
+### WP3 飞书协作通道（~5h）✅ 2026-11-26
 - `hongyan/carriers/feishu_bitable.py`：经 `bridge` 的 McpRouterClient 调
   resolve_route / list_records / append_record / update_record——注册
   table_record 载体；
@@ -134,14 +134,14 @@
   不降级裸写）；
 - 判据：mock router 通道测试 + golden 回归；真机联调列为可选（凭据注入）。
 
-### WP4 多用户进度协同（~5h）
+### WP4 多用户进度协同（~5h）✅ 2026-11-26
 - 团队配置 `team.yaml`：users（PI/成员/外部协作者，模板用占位符，真实名单
   走运行工作区）；每用户 router access key 的注入文档与示例（多用户 ACL 隔离）；
 - message 载体新增 `assigned_to`/`claimed_by` 字段语义；kb-feedback 查询工具；
 - 队列竞争：同消息两用户认领 → 仅一成功（原子 processing 语义，契约已有）；
 - 判据：竞争/字段/注入失败关闭测试全绿。
 
-### WP5 对等节点同步（~5h，v2 重做）
+### WP5 对等节点同步（~5h，v2 重做）✅ 2026-11-26
 - 节点身份：`node_id`（`team.yaml` hosts 段：节点名 + 可达仓库集合，不写
   文件系统路径共享假设）；节点间**只经仓库交换载体**，不直连；
 - ledger_state 载体驱动落地：台账/sync-state 作为载体经 git/host 仓库推拉；

@@ -178,6 +178,8 @@ routers/feishu_router/    # 多 Agent 飞书路由 MCP Server（源出 feishu-pr
 bridge/                   # 路由冻结契约 + 六接缝 Protocol + MCP 客户端适配器
 config/team.example.yaml  # 研究团队团队配置模板（另有 engineering/writing 两份）
 SPECS/distributed-sync.md # 多团队分布式协同开发规格（WP0–WP7 施工清单）
+scripts/                  # 运维脚本（bootstrap、live_inject/live_check、测试空间校验）
+docs/                     # 联调与凭据注入文档（live-credentials 等）
 connectors/README.md      # 连接器操作说明
 mcp-config-examples/      # 三客户端 MCP 配置模板
 tests/                    # pytest 测试与端到端冒烟
