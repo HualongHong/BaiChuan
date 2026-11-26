@@ -1,0 +1,45 @@
+{
+  "contract_version": "v2.1",
+  "principal": {
+    "fields": {
+      "key_id": "str",
+      "tenant_id": "str（默认 default）",
+      "projects": "list[str] 可见项目",
+      "read_roles": "list[str] 可读语义角色",
+      "write_roles": "list[str] 可写语义角色",
+      "field_allow": "object | null，每张语义表的字段白名单"
+    },
+    "note": "access key 只存 sha256；明文永不落库、不进日志、不进命令行历史"
+  },
+  "resolution_order": [
+    "http_authorization_bearer",
+    "stdio_session_key",
+    "client_info_name_fallback"
+  ],
+  "transports": {
+    "stdio": {
+      "env": "FEISHU_ROUTER_ACCESS_KEY",
+      "cli": "--access-key"
+    },
+    "http": {
+      "header": "Authorization: Bearer <access_key>"
+    }
+  },
+  "modes": {
+    "restricted": "装载了 access_policy 策略：取不到身份一律 ACCESS_DENIED（失败关闭）",
+    "open": "未装载策略：任何调用方都拿到 open_principal（全项目、全角色）"
+  },
+  "gate_order": [
+    "身份解析",
+    "项目可见性",
+    "角色可读",
+    "角色可写",
+    "字段白名单"
+  ],
+  "field_allow_rule": "写入时不在白名单的字段直接剔除，只在 fields_dropped 里列字段名（不列值）",
+  "roles": [
+    "artifact_registry",
+    "metric_long",
+    "review_table"
+  ]
+}

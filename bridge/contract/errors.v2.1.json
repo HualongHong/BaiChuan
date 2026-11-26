@@ -1,0 +1,59 @@
+{
+  "contract_version": "v2.1",
+  "note": "失败一律返回信封，不抛异常给调用方；调用方自行决定是否 raise_for_status()",
+  "envelope": {
+    "success": {
+      "ok": true,
+      "shape": "业务字段平铺在顶层（无 data 嵌套层）"
+    },
+    "failure": {
+      "ok": false,
+      "error": {
+        "code": "<ERROR_CODE>",
+        "message": "<string>"
+      }
+    }
+  },
+  "codes": [
+    {
+      "code": "PROJECT_NOT_FOUND",
+      "meaning": "项目不在注册表，或 project_id / chat_id 必需参数为空",
+      "retryable": false
+    },
+    {
+      "code": "PROJECT_ARCHIVED",
+      "meaning": "项目已归档（status != active）",
+      "retryable": false
+    },
+    {
+      "code": "BINDING_CONFLICT",
+      "meaning": "该群已有绑定且 overwrite=false；错误里带现有绑定信息",
+      "retryable": false
+    },
+    {
+      "code": "INVALID_STATUS",
+      "meaning": "状态值非法、状态跃迁不允许、消息不在队列、语义角色不存在；上游「记录不存在」也映射到这里",
+      "retryable": false
+    },
+    {
+      "code": "ANCHOR_VALIDATION_FAILED",
+      "meaning": "锚点校验失败（空间 / Base / 表不可达），或上游其余错误",
+      "retryable": true
+    },
+    {
+      "code": "REGISTRY_UNAVAILABLE",
+      "meaning": "注册表同步失败且本地缓存为空",
+      "retryable": true
+    },
+    {
+      "code": "DB_ERROR",
+      "meaning": "本地数据库或队列操作失败",
+      "retryable": true
+    },
+    {
+      "code": "ACCESS_DENIED",
+      "meaning": "越权：项目不可见 / 角色不可读 / 角色不可写。**与「不存在」刻意不可区分**",
+      "retryable": false
+    }
+  ]
+}

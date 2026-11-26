@@ -1,0 +1,239 @@
+{
+  "contract_version": "v2.1",
+  "tools": [
+    {
+      "name": "append_record",
+      "description": "向项目某张语义表追加记录。table_role 取 artifact_registry / metric_long / review_table，或 resolve_route 返回的 tables[].ref 句柄。fields 是字段字典（也接受字典列表做批量追加）。写操作受 ACL 写能力、角色白名单与字段白名单约束，被剔除的字段名在 fields_dropped 中列出；越权返回 ACCESS_DENIED。",
+      "inputSchema": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "table_role": {
+            "title": "Table Role",
+            "type": "string"
+          },
+          "fields": {
+            "title": "Fields"
+          }
+        },
+        "required": [
+          "project_id",
+          "table_role",
+          "fields"
+        ],
+        "title": "append_recordArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "bind_chat_to_project",
+      "description": "把群聊绑定到项目。已存在绑定且 overwrite=false 时返回 BINDING_CONFLICT（附现有绑定信息）；overwrite=true 时改绑。绑定后由后台异步回填该会话排队消息的 project_id。只能绑定到当前身份有权访问的项目。",
+      "inputSchema": {
+        "properties": {
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "overwrite": {
+            "default": false,
+            "title": "Overwrite",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chat_id",
+          "project_id"
+        ],
+        "title": "bind_chat_to_projectArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "get_pending_messages",
+      "description": "拉取指定项目下 status='pending' 的消息，按 id 升序返回，并原子置为 processing。limit 默认 10、上限 50（超出截断）。无绑定的消息（project_id 为空）不会被返回。只能读取当前身份有权访问的项目。",
+      "inputSchema": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "limit": {
+            "default": 10,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "get_pending_messagesArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "get_project_by_chat",
+      "description": "按群聊查询已绑定的项目。用于 Agent 在群内交互时确认当前上下文。无绑定时返回 {ok:true, project:null}；绑定项目无权访问时返回 ACCESS_DENIED。不返回资源标识。",
+      "inputSchema": {
+        "properties": {
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chat_id"
+        ],
+        "title": "get_project_by_chatArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "list_projects",
+      "description": "列出当前身份**可见**的项目。status 可选 active / archived / all，默认 active。返回仅包含 project_id、display_name、status、synced_at，不返回 space_id、app_token、table_id。",
+      "inputSchema": {
+        "properties": {
+          "status": {
+            "default": "active",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "list_projectsArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "list_records",
+      "description": "读取项目某张语义表的记录。table_role 取 artifact_registry / metric_long / review_table，或 resolve_route 返回的 tables[].ref 句柄。只能读当前身份有权访问的项目与角色；越权返回 ACCESS_DENIED。page_size 默认 50、上限 500。",
+      "inputSchema": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "table_role": {
+            "title": "Table Role",
+            "type": "string"
+          },
+          "page_size": {
+            "default": 50,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Filter"
+          },
+          "view_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "View Id"
+          }
+        },
+        "required": [
+          "project_id",
+          "table_role"
+        ],
+        "title": "list_recordsArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "resolve_route",
+      "description": "解析项目路由。返回 space_id、chat_id、capabilities（能力集）与三张语义表（artifact_registry / metric_long / review_table，可为 null）的**不透明 ref 句柄**。**不返回** base_app_token / table_id：数据层只能经受控工具访问。返回前必须通过锚点校验；项目不存在返回 PROJECT_NOT_FOUND，已归档返回 PROJECT_ARCHIVED，锚点校验失败返回 ANCHOR_VALIDATION_FAILED，越权返回 ACCESS_DENIED。",
+      "inputSchema": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "resolve_routeArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "update_message_status",
+      "description": "把指定消息状态更新为 done 或 failed（只接受这两个值）。failed 的消息保留在队列中并把 retry_count 加 1，不自动重试。只能操作当前身份有权访问的项目下的消息。",
+      "inputSchema": {
+        "properties": {
+          "message_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Message Ids",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_ids",
+          "status"
+        ],
+        "title": "update_message_statusArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "update_record",
+      "description": "更新项目某张语义表中的一条记录。table_role 取 artifact_registry / metric_long / review_table，或 resolve_route 返回的 tables[].ref 句柄。fields 是字段字典；写操作受 ACL 写能力、角色白名单与字段白名单约束。record_id 不存在时返回结构化错误；越权返回 ACCESS_DENIED。",
+      "inputSchema": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "table_role": {
+            "title": "Table Role",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          }
+        },
+        "required": [
+          "project_id",
+          "table_role",
+          "record_id",
+          "fields"
+        ],
+        "title": "update_recordArguments",
+        "type": "object"
+      }
+    }
+  ]
+}

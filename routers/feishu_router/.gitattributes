@@ -1,0 +1,25 @@
+# 统一换行符：仓库内一律 LF。
+# 本机 core.autocrlf=true 的贡献者提交时不会产生 CRLF/LF 差异噪音。
+* text=auto eol=lf
+
+*.py    text eol=lf
+*.md    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.toml  text eol=lf
+*.json  text eol=lf
+*.csv   text eol=lf
+*.txt   text eol=lf
+LICENSE text eol=lf
+
+# 二进制文件不做换行符转换
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.whl  binary
+*.so   binary
+*.pyd  binary
+*.dll  binary

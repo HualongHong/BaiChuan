@@ -22,6 +22,15 @@ service-account*.json
 # 外部参考项目长期存放区（每项目一个子目录，见 external/README.md）；只本地存在，不上传
 /external/
 
+# feishu_router 运行期数据（SQLite 句柄库/审计库、长连接产物），绝不入库
+/routers/feishu_router/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+router.db*
+
 # 本机运行工作区不属于技能套件；由 HONGYAN_RUNTIME_DIR 指定或按需创建
 /archive/
 /candidates/

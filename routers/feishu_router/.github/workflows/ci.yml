@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run tests
+        run: pytest -q
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Import check
+        run: python -c "import feishu_router; print(feishu_router.__version__)"
+
+  secret-scan:
+    name: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan tracked files for secret patterns
+        run: python scripts/secret_scan.py
+
+      - name: Check repository size (< 2 MB)
+        run: |
+          size_kb=$(du -sk --exclude=.git . | cut -f1)
+          echo "repository size: ${size_kb} KB"
+          if [ "$size_kb" -ge 2048 ]; then
+            echo "::error::repository exceeds 2 MB"
+            exit 1
+          fi
+
+      - name: Ensure no virtualenv or database is tracked
+        run: |
+          if git ls-files | grep -E '(^|/)\.venv/|\.db$|\.pyc$'; then
+            echo "::error::forbidden artifacts are tracked"
+            exit 1
+          fi

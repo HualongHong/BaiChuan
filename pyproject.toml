@@ -8,7 +8,13 @@ dependencies = ["mcp>=1.8,<2", "pyyaml>=6.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+# feishu_router（routers/feishu_router/）：长连接事件订阅与版本闸门需要 lark-oapi
+router = ["mcp>=1.28,<2", "lark-oapi>=1.7.3", "httpx>=0.27", "uvicorn>=0.30", "starlette>=0.37"]
+# bridge MCP 客户端适配器（可选）
+bridge = ["mcp>=1.28,<2"]
 
 [tool.pytest.ini_options]
+# 只收鸿雁本体测试；router 与 bridge 是冻结的子项目，测试在其目录内独立跑
+# （见 README「运行测试」），避免平铺 conftest 互相遮蔽。
 testpaths = ["tests"]
 addopts = "-q"

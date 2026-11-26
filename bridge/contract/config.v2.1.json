@@ -1,0 +1,136 @@
+{
+  "contract_version": "v2.1",
+  "parameters": [
+    {
+      "name": "app_id",
+      "cli": "--app-id",
+      "env": "FEISHU_APP_ID",
+      "required": true,
+      "default": ""
+    },
+    {
+      "name": "app_secret",
+      "cli": "--app-secret",
+      "env": "FEISHU_APP_SECRET",
+      "required": true,
+      "default": "",
+      "note": "只走环境变量 / 凭据管理器；绝不进文件与命令行历史"
+    },
+    {
+      "name": "db_path",
+      "cli": "--db-path",
+      "env": null,
+      "required": false,
+      "default": "./router.db"
+    },
+    {
+      "name": "transport",
+      "cli": "--transport",
+      "env": null,
+      "required": false,
+      "default": "stdio",
+      "choices": [
+        "stdio",
+        "http"
+      ]
+    },
+    {
+      "name": "http_host",
+      "cli": "--http-host",
+      "env": null,
+      "required": false,
+      "default": "127.0.0.1"
+    },
+    {
+      "name": "http_port",
+      "cli": "--http-port",
+      "env": null,
+      "required": false,
+      "default": 8765
+    },
+    {
+      "name": "group_policy",
+      "cli": "--group-policy",
+      "env": null,
+      "required": false,
+      "default": "mention",
+      "choices": [
+        "mention",
+        "open"
+      ]
+    },
+    {
+      "name": "registry_app_token",
+      "cli": "--registry-app-token",
+      "env": null,
+      "required": true,
+      "default": ""
+    },
+    {
+      "name": "registry_table_id",
+      "cli": "--registry-table-id",
+      "env": null,
+      "required": true,
+      "default": ""
+    },
+    {
+      "name": "registry_sync_interval",
+      "cli": "--registry-sync-interval",
+      "env": null,
+      "required": false,
+      "default": 300,
+      "unit": "s"
+    },
+    {
+      "name": "anchor_cache_ttl",
+      "cli": "--anchor-cache-ttl",
+      "env": null,
+      "required": false,
+      "default": 60,
+      "unit": "s"
+    },
+    {
+      "name": "log_level",
+      "cli": "--log-level",
+      "env": null,
+      "required": false,
+      "default": "INFO",
+      "choices": [
+        "DEBUG",
+        "INFO",
+        "WARNING",
+        "ERROR",
+        "CRITICAL"
+      ]
+    },
+    {
+      "name": "access_key",
+      "cli": "--access-key",
+      "env": "FEISHU_ROUTER_ACCESS_KEY",
+      "required": false,
+      "default": "",
+      "note": "stdio 会话级身份；推荐只走环境变量，不落进程列表"
+    },
+    {
+      "name": "access_policy_file",
+      "cli": "--access-policy-file",
+      "env": null,
+      "required": false,
+      "default": "",
+      "note": "启动时幂等导入 access_policy"
+    },
+    {
+      "name": "read_only",
+      "cli": "--read-only",
+      "env": null,
+      "required": false,
+      "default": false,
+      "type": "bool"
+    }
+  ],
+  "dependency_gates": {
+    "lark-oapi": ">=1.7.3",
+    "mcp": ">=1.28,<2"
+  },
+  "note": "共 15 个启动参数；插件接管后如需新增参数，先写进契约再改实现"
+}

@@ -1,0 +1,381 @@
+{
+  "contract_version": "v2.1",
+  "source": "feishu_router RouterService (真 service 层)",
+  "cases": [
+    {
+      "tool": "resolve_route",
+      "arguments": {
+        "project_id": "proj_001"
+      },
+      "response": {
+        "ok": true,
+        "project_id": "proj_001",
+        "display_name": "示例项目",
+        "space_id": "space_1",
+        "chat_id": "oc_project_chat",
+        "capabilities": [
+          "read:artifact_registry",
+          "read:metric_long",
+          "write:metric_long"
+        ],
+        "tables": {
+          "artifact_registry": {
+            "role": "artifact_registry",
+            "ref": "h_af9fb3fab24e"
+          },
+          "metric_long": {
+            "role": "metric_long",
+            "ref": "h_359f6dec9798"
+          },
+          "review_table": {
+            "role": "review_table",
+            "ref": "h_f410be81af04"
+          }
+        },
+        "resolved_at": "2026-11-26T05:34:57.136Z"
+      }
+    },
+    {
+      "tool": "resolve_route",
+      "arguments": {
+        "project_id": "proj_missing"
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "ACCESS_DENIED",
+          "message": "无权访问项目 proj_missing"
+        }
+      }
+    },
+    {
+      "tool": "list_projects",
+      "arguments": {
+        "status": "active"
+      },
+      "response": {
+        "ok": true,
+        "count": 1,
+        "projects": [
+          {
+            "project_id": "proj_001",
+            "display_name": "示例项目",
+            "status": "active",
+            "synced_at": "2026-11-26 05:34:57"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "get_project_by_chat",
+      "arguments": {
+        "chat_id": "oc_project_chat"
+      },
+      "response": {
+        "ok": true,
+        "project": null
+      }
+    },
+    {
+      "tool": "bind_chat_to_project",
+      "arguments": {
+        "chat_id": "oc_new_chat",
+        "project_id": "proj_001",
+        "overwrite": false
+      },
+      "response": {
+        "ok": true,
+        "chat_id": "oc_new_chat",
+        "project_id": "proj_001",
+        "bound_at": "2026-11-26 05:34:57",
+        "overwritten": false
+      }
+    },
+    {
+      "tool": "bind_chat_to_project",
+      "arguments": {
+        "chat_id": "oc_new_chat",
+        "project_id": "proj_001",
+        "overwrite": false
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "BINDING_CONFLICT",
+          "message": "会话 oc_new_chat 已绑定到项目 proj_001（绑定于 2026-11-26 05:34:57）；如需改绑请显式传入 overwrite=true"
+        }
+      }
+    },
+    {
+      "tool": "get_pending_messages",
+      "arguments": {
+        "project_id": "proj_001",
+        "limit": 10
+      },
+      "response": {
+        "ok": true,
+        "count": 0,
+        "messages": []
+      }
+    },
+    {
+      "tool": "update_message_status",
+      "arguments": {
+        "message_ids": [
+          "om_missing"
+        ],
+        "status": "done"
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "ACCESS_DENIED",
+          "message": "无权操作该消息"
+        }
+      }
+    },
+    {
+      "tool": "list_records",
+      "arguments": {
+        "project_id": "proj_001",
+        "table_role": "metric_long",
+        "page_size": 50
+      },
+      "response": {
+        "ok": true,
+        "project_id": "proj_001",
+        "table_role": "metric_long",
+        "count": 2,
+        "has_more": false,
+        "records": [
+          {
+            "record_id": "rec_metric_1",
+            "fields": {
+              "单元ID": "EX-11",
+              "数值": 1.5
+            }
+          },
+          {
+            "record_id": "rec_metric_2",
+            "fields": {
+              "单元ID": "EX-12",
+              "数值": 2.5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tool": "list_records",
+      "arguments": {
+        "project_id": "proj_001",
+        "table_role": "review_table",
+        "page_size": 50
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "ACCESS_DENIED",
+          "message": "无权访问角色 review_table（读）"
+        }
+      }
+    },
+    {
+      "tool": "append_record",
+      "arguments": {
+        "project_id": "proj_001",
+        "table_role": "metric_long",
+        "fields": {
+          "单元ID": "EX-13",
+          "数值": 3.5,
+          "不应出现": "x"
+        }
+      },
+      "response": {
+        "ok": true,
+        "project_id": "proj_001",
+        "table_role": "metric_long",
+        "count": 1,
+        "record_ids": [
+          "rec_new_1"
+        ],
+        "fields_dropped": []
+      }
+    },
+    {
+      "tool": "append_record",
+      "arguments": {
+        "project_id": "proj_001",
+        "table_role": "artifact_registry",
+        "fields": {
+          "名称": "x"
+        }
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "ACCESS_DENIED",
+          "message": "无权访问角色 artifact_registry（写）"
+        }
+      }
+    },
+    {
+      "tool": "update_record",
+      "arguments": {
+        "project_id": "proj_001",
+        "table_role": "metric_long",
+        "record_id": "rec_metric_1",
+        "fields": {
+          "数值": 9.5
+        }
+      },
+      "response": {
+        "ok": true,
+        "project_id": "proj_001",
+        "table_role": "metric_long",
+        "count": 1,
+        "record_ids": [
+          "rec_metric_1"
+        ],
+        "fields_dropped": []
+      }
+    },
+    {
+      "tool": "resolve_route",
+      "arguments": {
+        "project_id": "proj_missing"
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "PROJECT_NOT_FOUND",
+          "message": "项目 proj_missing 不在注册表中"
+        }
+      }
+    },
+    {
+      "tool": "resolve_route",
+      "arguments": {
+        "project_id": "proj_archived"
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "PROJECT_ARCHIVED",
+          "message": "项目 proj_archived 已归档"
+        }
+      }
+    },
+    {
+      "tool": "list_projects",
+      "arguments": {
+        "status": "all"
+      },
+      "response": {
+        "ok": true,
+        "count": 2,
+        "projects": [
+          {
+            "project_id": "proj_001",
+            "display_name": "示例项目",
+            "status": "active",
+            "synced_at": "2026-11-26 05:34:57"
+          },
+          {
+            "project_id": "proj_archived",
+            "display_name": "已归档项目",
+            "status": "archived",
+            "synced_at": "2026-11-26 05:34:57"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "update_message_status",
+      "arguments": {
+        "message_ids": [
+          "om_missing"
+        ],
+        "status": "done"
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "INVALID_STATUS",
+          "message": "消息 om_missing 不在队列中，无法更新状态"
+        }
+      }
+    },
+    {
+      "tool": "update_message_status",
+      "arguments": {
+        "message_ids": [
+          "om_missing"
+        ],
+        "status": "bogus"
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "INVALID_STATUS",
+          "message": "非法状态 'bogus'，只接受 done / failed"
+        }
+      }
+    },
+    {
+      "tool": "list_records",
+      "arguments": {
+        "project_id": "proj_001",
+        "table_role": "not_a_role",
+        "page_size": 50
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "INVALID_STATUS",
+          "message": "table_role 必须是 artifact_registry / metric_long / review_table 之一，或该项目对应的 ref 句柄"
+        }
+      }
+    },
+    {
+      "tool": "resolve_route",
+      "arguments": {
+        "project_id": "proj_001"
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "ANCHOR_VALIDATION_FAILED",
+          "message": "知识空间不可达: space not found: space_1"
+        }
+      }
+    },
+    {
+      "tool": "get_pending_messages",
+      "arguments": {
+        "project_id": "proj_001",
+        "limit": 10
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "DB_ERROR",
+          "message": "读取待处理消息失败: simulated db failure"
+        }
+      }
+    },
+    {
+      "tool": "resolve_route",
+      "arguments": {
+        "project_id": "proj_001"
+      },
+      "response": {
+        "ok": false,
+        "error": {
+          "code": "REGISTRY_UNAVAILABLE",
+          "message": "项目注册表不可用且本地缓存为空：registry unreachable"
+        }
+      }
+    }
+  ]
+}

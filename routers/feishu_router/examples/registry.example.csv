@@ -1,0 +1,3 @@
+project_id,display_name,space_id,base_app_token,registry_table_id,metric_table_id,review_table_id,project_chat_id,status
+proj_001,示例项目,spc_example_space_id,bascnExample,tblRegistryExample,tblMetricExample,tblReviewExample,oc_example_chat,active
+proj_002,示例项目二,spc_example_space_2,bascnExample2,tblRegistryExample2,tblMetricExample2,,oc_example_chat_2,active

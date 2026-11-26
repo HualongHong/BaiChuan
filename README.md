@@ -27,8 +27,16 @@
 
 ```bash
 bash scripts/bootstrap.sh          # 引导 pip 并安装 mcp/pyyaml/pytest（venv 优先，--user 回退）
-python3 -m pytest tests/           # 运行测试
+python3 -m pytest                  # 鸿雁本体测试（在仓库根目录运行）
 python3 -m hongyan.validate        # 校验 knowledge/ 与 candidates/ 条目
+```
+
+三个组成部分的测试必须**在各自目录内独立运行**（测试目录均为平铺结构，合并运行会 conftest 互相遮蔽）：
+
+```bash
+python3 -m pytest                      # 仓库根目录：鸿雁本体
+cd routers/feishu_router && python3 -m pytest   # 飞书 Router（34 项；需 lark-oapi>=1.7.3）
+cd bridge && python3 -m pytest                  # 契约层（21 项，含 Router 一致性测试）
 ```
 
 成员一次性配置（任选客户端，把 `mcp-config-examples/` 中对应文件内容合并进自己的配置，并把 `cwd` 改成本仓库绝对路径）：
@@ -145,6 +153,9 @@ kb-config.yaml            # 领域/阈值/飞书配置（新增知识库只改�
 kb-steward/               # 治理技能（SKILL.md + stdio MCP server）
 kb-feedback/              # 采集技能（SKILL.md + stdio MCP server）
 hongyan/                  # 共享 Python 包（schema/triage/scanners/importers/exporters/feishu...）
+routers/feishu_router/    # 多 Agent 飞书路由 MCP Server（源出 feishu-project-router，冻结态）
+bridge/                   # 路由冻结契约 + 六接缝 Protocol + MCP 客户端适配器
+SPECS/distributed-sync.md # 多团队分布式协同开发规格（WP0–WP7 施工清单）
 connectors/README.md      # 连接器操作说明
 mcp-config-examples/      # 三客户端 MCP 配置模板
 tests/                    # pytest 测试与端到端冒烟

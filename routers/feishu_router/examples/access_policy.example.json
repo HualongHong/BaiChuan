@@ -1,0 +1,31 @@
+{
+  "_comment": [
+    "ACL 策略示例。key_sha256 = access key 的 sha256 十六进制小写值。",
+    "生成方式： python -c \"import hashlib,sys;print(hashlib.sha256(sys.argv[1].encode()).hexdigest())\" <access_key>",
+    "明文 access key 绝不入库、绝不入库文件；只存哈希。",
+    "field_allow 按语义角色限定可写字段名；不配置则允许全部非系统字段。"
+  ],
+  "policies": [
+    {
+      "key_id": "team-a-agent",
+      "key_sha256": "<sha256 of access key>",
+      "tenant_id": "default",
+      "projects": ["proj_001"],
+      "read_roles": ["artifact_registry", "metric_long"],
+      "write_roles": ["metric_long"],
+      "disabled": false,
+      "field_allow": {
+        "metric_long": ["名称", "数值"]
+      }
+    },
+    {
+      "key_id": "team-b-agent",
+      "key_sha256": "<sha256 of another access key>",
+      "tenant_id": "default",
+      "projects": ["proj_002"],
+      "read_roles": ["artifact_registry", "metric_long", "review_table"],
+      "write_roles": [],
+      "disabled": false
+    }
+  ]
+}

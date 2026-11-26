@@ -1,0 +1,62 @@
+{
+  "contract_version": "v2.1",
+  "subscription": {
+    "event": "im.message.receive_v1",
+    "transport": "long_connection_ws"
+  },
+  "callback_discipline": {
+    "budget_ms": 500,
+    "external_api_calls": 0,
+    "acl_decisions": 0,
+    "order": [
+      "内存 LRU 去重",
+      "写 SQLite 队列",
+      "立即返回 ACK"
+    ]
+  },
+  "mention_policy": {
+    "applies_when": "chat_type == group 且 group_policy == mention",
+    "bot_open_id": "启动时解析一次；取不到 -> 失败关闭：拒绝该条群消息并记 ERROR bot_identity_unavailable",
+    "unaffected": [
+      "私聊",
+      "--group-policy open"
+    ]
+  },
+  "queue": {
+    "dedupe": [
+      "内存 LRU（容量 4096）",
+      "message_id UNIQUE 约束"
+    ],
+    "state_machine": {
+      "pending": [
+        "processing"
+      ],
+      "processing": [
+        "done",
+        "failed"
+      ],
+      "done": [],
+      "failed": []
+    },
+    "no_auto_retry": true,
+    "failed_increments_retry_count": true,
+    "project_id_resolution": "入队时按 chat_binding 本地解析；无绑定 -> project_id 为空 -> 不会被 get_pending_messages 返回",
+    "processing_does_not_revert_on_restart": true
+  },
+  "limits": {
+    "get_pending_default": 10,
+    "get_pending_max": 50,
+    "list_records_default": 50,
+    "list_records_max": 500
+  },
+  "inbound_event_shape": {
+    "message_id": "str",
+    "chat_id": "str",
+    "chat_type": "str",
+    "message_type": "str",
+    "content": "str",
+    "sender_open_id": "str",
+    "mentioned": "bool",
+    "project_id": "str | null"
+  }
+}
