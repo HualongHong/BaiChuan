@@ -1,0 +1,232 @@
+"""bitable 平台驱动：经 feishu_router 桥接项目语义表（table_record 载体）。
+
+驱动只依赖同步 RouterPort；默认端口用 asyncio 包装 bridge 的 McpRouterClient
+（每操作独立会话，v1 正确性优先；生产高频场景建议 http 长连接，后续优化）。
+本地镜像：.steward/router-sync/<repo>/<table_role>.jsonl（item_key = role/record_id）。
+失败关闭：router 不可达 / ACCESS_DENIED 一律抛错，不降级裸写飞书。
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+from pathlib import Path
+from typing import Any, Protocol
+
+from ..paths import Layout
+from ..security import redact_sensitive
+from .base import canonical_hash
+
+TABLE_ROLES = ("artifact_registry", "metric_long", "review_table")
+
+
+class RouterPort(Protocol):
+    """同步端口：驱动与队列消费只依赖此接口（测试注入 fake）。"""
+
+    def resolve_route(self, project_id: str) -> dict: ...
+
+    def list_records(self, project_id: str, table_role: str) -> list[dict]: ...
+
+    def append_record(self, project_id: str, table_role: str, fields: dict) -> dict: ...
+
+    def update_record(self, project_id: str, table_role: str,
+                      record_id: str, fields: dict) -> dict: ...
+
+    def get_pending_messages(self, project_id: str, limit: int = 10) -> list[dict]: ...
+
+    def update_message_status(self, project_id: str, message_id: str, status: str) -> dict: ...
+
+
+class BridgePort:
+    """默认端口：经 bridge 的 McpRouterClient 访问 router（stdio 或 http）。"""
+
+    def __init__(self, repository: dict):
+        self._endpoint = str(repository.get("url") or os.environ.get(
+            "FEISHU_ROUTER_ENDPOINT", "")).strip()
+        self._key = os.environ.get("FEISHU_ROUTER_ACCESS_KEY", "")
+
+    async def _with_client(self, operation):
+        import sys
+
+        repo_root = Path(__file__).resolve().parents[2]
+        bridge_pkg = repo_root / "bridge"
+        if str(bridge_pkg) not in sys.path:
+            sys.path.insert(0, str(bridge_pkg))
+        from feishu_bridge.client import McpRouterClient
+
+        if self._endpoint:
+            async with McpRouterClient.connect_http(
+                    self._endpoint,
+                    headers={"Authorization": f"Bearer {self._key}"}) as client:
+                return await operation(client)
+        async with McpRouterClient.connect_stdio(
+                "python", ["-m", "feishu_router", "--transport", "stdio"],
+                env={"FEISHU_ROUTER_ACCESS_KEY": self._key}) as client:
+            return await operation(client)
+
+    def _call(self, operation) -> Any:
+        return asyncio.run(self._with_client(operation))
+
+    def resolve_route(self, project_id: str) -> dict:
+        return self._call(lambda c: c.resolve_route(project_id)).raise_for_status()
+
+    def list_records(self, project_id: str, table_role: str) -> list[dict]:
+        return self._call(lambda c: c.list_records(project_id, table_role)).raise_for_status()
+
+    def append_record(self, project_id: str, table_role: str, fields: dict) -> dict:
+        return self._call(
+            lambda c: c.append_record(project_id, table_role, fields)).raise_for_status()
+
+    def update_record(self, project_id: str, table_role: str,
+                      record_id: str, fields: dict) -> dict:
+        return self._call(
+            lambda c: c.update_record(project_id, table_role, record_id, fields)
+        ).raise_for_status()
+
+    def get_pending_messages(self, project_id: str, limit: int = 10) -> list[dict]:
+        return self._call(
+            lambda c: c.get_pending_messages(project_id, limit)).raise_for_status()
+
+    def update_message_status(self, project_id: str, message_id: str, status: str) -> dict:
+        return self._call(
+            lambda c: c.update_message_status(project_id, message_id, status)
+        ).raise_for_status()
+
+
+def make_port(repository: dict) -> RouterPort:
+    return BridgePort(repository)
+
+
+def _mirror_dir(root, repository: dict) -> Path:
+    return Layout(root).steward / "router-sync" / repository["name"]
+
+
+def _role_of_key(key: str) -> tuple[str, str]:
+    role, _, record_id = key.partition("/")
+    return role, record_id
+
+
+def _canonical_of_record(record: dict) -> dict:
+    return {"fields": dict(sorted((record.get("fields") or {}).items()))}
+
+
+class BitableDriver:
+    carrier = "*"
+    platform = "bitable"
+    supports_pull = True
+    enumerable_remote = True
+
+    def __init__(self, port_factory=make_port):
+        self._port_factory = port_factory
+
+    # ---- 本地镜像 ----
+    def local_hashes(self, root, repository: dict, carrier: str) -> dict[str, str]:
+        if carrier != "table_record":
+            raise ValueError(f"bitable 驱动不支持载体: {carrier}")
+        return self._read_mirror(root, repository)[0]
+
+    def _read_mirror(self, root, repository: dict) -> tuple[dict[str, str], dict[str, dict]]:
+        base = _mirror_dir(root, repository)
+        hashes: dict[str, str] = {}
+        records: dict[str, dict] = {}
+        if not base.is_dir():
+            return hashes, records
+        for file in sorted(base.glob("*.jsonl")):
+            role = file.stem
+            for line in file.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                rid = str(rec.get("record_id") or "")
+                if not rid:
+                    continue
+                key = f"{role}/{rid}"
+                records[key] = rec
+                hashes[key] = canonical_hash(_canonical_of_record(rec))
+        return hashes, records
+
+    def fetch_local(self, root, repository: dict, carrier: str, key: str):
+        _hashes, records = self._read_mirror(root, repository)
+        if key in records:
+            return _canonical_of_record(records[key])
+        raise KeyError(key)
+
+    # ---- 远端（经 router）----
+    def _project(self, repository: dict) -> str:
+        return str(repository.get("project_id") or "")
+
+    def remote_hashes(self, root, repository: dict, carrier: str,
+                      client_factory=None) -> dict[str, str]:
+        if carrier != "table_record":
+            raise ValueError(f"bitable 驱动不支持载体: {carrier}")
+        port = client_factory() if client_factory else self._port_factory(repository)
+        route = port.resolve_route(self._project(repository))
+        tables = (route.get("tables") or {})
+        out: dict[str, str] = {}
+        for role in TABLE_ROLES:
+            ref = (tables.get(role) or {}).get("ref")
+            if not ref:
+                continue
+            for record in port.list_records(self._project(repository), role):
+                rid = str(record.get("record_id") or "")
+                if rid:
+                    out[f"{role}/{rid}"] = canonical_hash(_canonical_of_record(record))
+        return out
+
+    def fetch(self, root, repository: dict, carrier: str, key: str, client_factory=None):
+        if carrier != "table_record":
+            raise ValueError(f"bitable 驱动不支持载体: {carrier}")
+        role, record_id = _role_of_key(key)
+        port = client_factory() if client_factory else self._port_factory(repository)
+        for record in port.list_records(self._project(repository), role):
+            if str(record.get("record_id") or "") == record_id:
+                return _canonical_of_record(record)
+        _hashes, records = self._read_mirror(root, repository)
+        if key in records:
+            return _canonical_of_record(records[key])
+        raise KeyError(key)
+
+    def pull(self, root, repository: dict, carrier: str, key: str,
+             canonical, dry_run: bool) -> str:
+        role, record_id = _role_of_key(key)
+        dest = _mirror_dir(root, repository) / f"{role}.jsonl"
+        existing = {}
+        if dest.is_file():
+            for line in dest.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    try:
+                        rec = json.loads(line)
+                        existing[str(rec.get("record_id") or "")] = rec
+                    except json.JSONDecodeError:
+                        continue
+        if record_id in existing and canonical_hash(_canonical_of_record(
+                existing[record_id])) == canonical_hash(canonical):
+            return "skipped"
+        if not dry_run:
+            existing[record_id] = {"record_id": record_id,
+                                   "fields": (canonical.get("fields") or {})}
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            ordered = [existing[k] for k in sorted(existing)]
+            dest.write_text("".join(
+                json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n"
+                for rec in ordered), encoding="utf-8")
+        return "updated" if record_id in existing else "created"
+
+    def push(self, root, repository: dict, carrier: str, key: str,
+             canonical, dry_run: bool, client_factory=None) -> str:
+        if carrier != "table_record":
+            raise ValueError(f"bitable 驱动不支持载体: {carrier}")
+        role, record_id = _role_of_key(key)
+        port = client_factory() if client_factory else self._port_factory(repository)
+        fields = {k: redact_sensitive(str(v)) if isinstance(v, str) else v
+                  for k, v in (canonical.get("fields") or {}).items()}
+        project = self._project(repository)
+        if not dry_run:
+            if record_id.startswith("local-"):
+                port.append_record(project, role, fields)
+            else:
+                port.update_record(project, role, record_id, fields)
+        return "created" if record_id.startswith("local-") else "updated"

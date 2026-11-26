@@ -10,10 +10,10 @@
     "issue_type": ["ambiguity", "conflict", "incorrect", "missing", "outdated"],
     "usage_event": ["overridden", "recalled", "retained"],
     "steward_scope": ["candidates", "conflicts", "duplicates", "full", "stale", "triage"],
-    "kb_import_source": ["obsidian"],
+    "kb_import_source": ["obsidian", "router_queue"],
     "kb_export_target": ["all", "feishu-feedback", "feishu-kb", "ima", "obsidian", "repositories"],
     "kb_export_direction": ["pull", "push"],
-    "feedback_channel": ["feishu-doc", "local"]
+    "feedback_channel": ["feishu-doc", "local", "router_queue"]
   },
   "retryability": [
     {"condition": "飞书推送失败", "signal": "sync_status=failed", "retryable": true, "path": "kb_export(target=\"feishu-feedback\", direction=\"push\") 补推"},

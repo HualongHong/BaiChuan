@@ -331,15 +331,30 @@ def verify_entry(entry_id: str) -> str:
 
 @mcp.tool()
 def kb_import(source: str = "obsidian", path: str = "", subdir: str = "", dry_run: bool = True) -> str:
-    """把外部知识导入 feedback-inbox；Obsidian 笔记不直接写入候选或正式库。
+    """把外部知识导入 feedback-inbox；外部内容不直接写入候选或正式库。
 
-    :param source: 当前支持 obsidian
-    :param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH
-    :param subdir: Vault 内可选子目录
+    :param source: obsidian（笔记导入）| router_queue（经 feishu_router 消费项目消息队列）
+    :param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH（router_queue 忽略）
+    :param subdir: Vault 内可选子目录（router_queue 忽略）
     :param dry_run: 默认 true，只预览导入清单
     """
+    if source == "router_queue":
+        try:
+            from hongyan.carriers.feishu_bitable import make_port
+            from hongyan.feishu_queue import consume_router_queue
+            from hongyan.repositories import load_repositories
+
+            repos = [r for r in load_repositories()
+                     if r["type"] == "bitable" and r.get("enabled", True)]
+            if not repos:
+                return "错误：未配置启用的 bitable 仓库（HONGYAN_KB_REPOSITORIES 清单）"
+            report = consume_router_queue(ROOT, repos[0], make_port(repos[0]),
+                                          limit=10, dry_run=dry_run)
+            return json.dumps(report, ensure_ascii=False, indent=2)
+        except Exception as e:
+            return f"导入失败: {redact_sensitive(str(e))}"
     if source != "obsidian":
-        return f"错误：source 当前仅支持 obsidian，当前 {source!r}"
+        return f"错误：source 必须是 ['obsidian', 'router_queue'] 之一，当前 {source!r}"
     try:
         result = import_obsidian(ROOT, path or None, subdir=subdir, dry_run=dry_run)
         return json.dumps(result, ensure_ascii=False, indent=2)

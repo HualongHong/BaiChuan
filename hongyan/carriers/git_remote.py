@@ -82,12 +82,19 @@ class GitDriver:
     supports_pull = True
 
     # ---- 分派 ----
-    def local_hashes(self, root, carrier: str) -> dict[str, str]:
+    def local_hashes(self, root, repository: dict, carrier: str) -> dict[str, str]:
         if carrier == "kb_entry":
             return kb_entry_local.local_hashes(root)
         if carrier == "ledger_state":
             return ledger_local.local_hashes(root)
         raise ValueError(f"git 驱动不支持载体: {carrier}")
+
+    def fetch_local(self, root, repository: dict, carrier: str, key: str):
+        if carrier == "kb_entry":
+            return kb_entry_local.fetch_local(root, key)
+        if carrier == "ledger_state":
+            return ledger_local.fetch_local(root)
+        raise ValueError(f"本地侧不支持取回载体 {carrier}")
 
     def remote_hashes(self, root, repository: dict, carrier: str, client_factory=None) -> dict[str, str]:
         base = _local_git_dir(repository)

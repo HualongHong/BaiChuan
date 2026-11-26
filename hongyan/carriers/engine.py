@@ -13,14 +13,6 @@ from .base import decide_action
 from .registry import driver_for
 
 
-def _fetch_local(root, carrier: str, key: str):
-    if carrier == "kb_entry":
-        return kb_entry_local.fetch_local(root, key)
-    if carrier == "ledger_state":
-        return ledger_local.fetch_local(root)
-    raise ValueError(f"本地侧不支持取回载体 {carrier}")
-
-
 def sync_carrier(root, repository: dict, carrier: str, mode: str,
                  dry_run: bool = True, client_factory=None,
                  state_path: Path | None = None) -> dict:
@@ -44,7 +36,7 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
     repo_name = repository["name"]
     base = state.base_for(st, repo_name, carrier)
 
-    local = driver.local_hashes(root, carrier)
+    local = driver.local_hashes(root, repository, carrier)
     enumerable = getattr(driver, "enumerable_remote", True)
     remote = driver.remote_hashes(root, repository, carrier, client_factory) if enumerable else {}
     keys = sorted(set(local) | set(remote))
@@ -79,7 +71,7 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
             continue  # 方向被 mode 禁止：不做动作，base 维持
         try:
             if want_push:
-                canonical = _fetch_local(root, carrier, key)
+                canonical = driver.fetch_local(root, repository, carrier, key)
                 outcome = driver.push(root, repository, carrier, key, canonical,
                                       dry_run=dry_run, client_factory=client_factory)
                 record["pushed"].append(key)

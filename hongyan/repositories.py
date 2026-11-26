@@ -17,7 +17,7 @@ from .carriers.base import MODES
 from .carriers.registry import known_carriers
 
 ROLES = {"primary", "sync"}
-TYPES = {"feishu", "git", "ima", "obsidian", "host"}
+TYPES = {"feishu", "git", "ima", "obsidian", "host", "bitable"}
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
@@ -89,6 +89,8 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
         managed_dir = str(repo.get("managed_dir", "HongYan")).strip() or "HongYan"
         if repo_type == "feishu" and not space_id:
             raise ValueError(f"飞书仓库 {name} 缺少 space_id")
+        if repo_type == "bitable" and not str(repo.get("project_id", "")).strip():
+            raise ValueError(f"bitable 仓库 {name} 缺少 project_id（router 项目标识）")
         if repo_type == "git" and not url:
             raise ValueError(f"Git 仓库 {name} 缺少 url")
         if repo_type == "ima" and not (repo.get("outbox") or url):
@@ -118,7 +120,8 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
                      "space_id": space_id, "url": url, "enabled": enabled,
                      "vault": vault, "managed_dir": managed_dir,
                      "carriers": carriers, "authority": authority,
-                     "carriers_explicit": carriers_explicit})
+                     "carriers_explicit": carriers_explicit,
+                     "project_id": str(repo.get("project_id", "")).strip()})
         repositories.append(repo)
         names.add(name)
 

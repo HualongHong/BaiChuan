@@ -106,7 +106,7 @@
 - 校验脚本断言契约文件不含真实 ID/绝对路径。
 - 判据：契约 + 守护测试全绿。
 
-### WP2 载体类型系统与仓库权威化（~7h，v2 重做）
+### WP2 载体类型系统与仓库权威化（~7h，v2 重做）✅ 2026-11-26
 - `hongyan/carriers/__init__.py`：CarrierType 注册表（v1 实现 kb_entry /
   ledger_state；table_record / message 在 WP3 注册；asset 占位）；
 - `hongyan/carriers/base.py`：`CarrierDriver` Protocol——

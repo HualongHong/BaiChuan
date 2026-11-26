@@ -40,10 +40,17 @@ class FeishuKbDriver:
     platform = "feishu"
     supports_pull = False  # 飞书文档无法无损还原 canonical（脱敏行格式）
 
-    def local_hashes(self, root, carrier: str) -> dict[str, str]:
+    def local_hashes(self, root, repository: dict, carrier: str) -> dict[str, str]:
         if carrier != "kb_entry":
             raise ValueError(f"feishu 驱动不支持载体: {carrier}")
         return kb_entry_local.local_hashes(root)
+
+    def fetch_local(self, root, repository: dict, carrier: str, key: str):
+        if carrier == "kb_entry":
+            return kb_entry_local.fetch_local(root, key)
+        if carrier == "ledger_state":
+            return ledger_local.fetch_local(root)
+        raise ValueError(f"本地侧不支持取回载体 {carrier}")
 
     def remote_hashes(self, root, repository: dict, carrier: str, client_factory=None) -> dict[str, str]:
         if carrier != "kb_entry":

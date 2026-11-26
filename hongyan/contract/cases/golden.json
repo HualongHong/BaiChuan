@@ -112,6 +112,15 @@
         "dry_run": true
       },
       "response": "导入失败: 未提供 Obsidian Vault 路径或 OBSIDIAN_VAULT_PATH"
+    },
+    {
+      "server": "kb-steward",
+      "tool": "kb_import",
+      "arguments": {
+        "source": "router_queue",
+        "dry_run": true
+      },
+      "response": "导入失败: 未配置 HONGYAN_KB_REPOSITORIES 多仓库清单"
     }
   ]
 }

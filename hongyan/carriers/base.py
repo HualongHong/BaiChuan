@@ -60,7 +60,7 @@ class CarrierDriver(Protocol):
     carrier: str
     platform: str
 
-    def local_hashes(self, root, carrier: str) -> dict[str, str]:
+    def local_hashes(self, root, repository: dict, carrier: str) -> dict[str, str]:
         """item_key -> local canonical_hash。"""
         ...
 
@@ -71,6 +71,10 @@ class CarrierDriver(Protocol):
 
     def fetch(self, root, repository: dict, carrier: str, key: str, client_factory):
         """拉取远端条目的 canonical 形式（pull 用）。"""
+        ...
+
+    def fetch_local(self, root, repository: dict, carrier: str, key: str):
+        """读取本地条目的 canonical 形式（push 用）。"""
         ...
 
     def push(self, root, repository: dict, carrier: str, key: str,

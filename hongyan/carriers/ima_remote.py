@@ -38,10 +38,17 @@ class ImaDriver:
     supports_pull = False  # 投递式产物，无远端可读
     enumerable_remote = False  # outbox 是产物目录：无远端枚举，按 base 单向判定
 
-    def local_hashes(self, root, carrier: str) -> dict[str, str]:
+    def local_hashes(self, root, repository: dict, carrier: str) -> dict[str, str]:
         if carrier != "kb_entry":
             raise ValueError(f"ima 驱动不支持载体: {carrier}")
         return kb_entry_local.local_hashes(root)
+
+    def fetch_local(self, root, repository: dict, carrier: str, key: str):
+        if carrier == "kb_entry":
+            return kb_entry_local.fetch_local(root, key)
+        if carrier == "ledger_state":
+            return ledger_local.fetch_local(root)
+        raise ValueError(f"本地侧不支持取回载体 {carrier}")
 
     def remote_hashes(self, root, repository: dict, carrier: str,
                       client_factory=None) -> dict[str, str]:

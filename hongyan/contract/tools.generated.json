@@ -32,7 +32,7 @@
     },
     {
       "name": "kb_import",
-      "description": "把外部知识导入 feedback-inbox；Obsidian 笔记不直接写入候选或正式库。\n\n:param source: 当前支持 obsidian\n:param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH\n:param subdir: Vault 内可选子目录\n:param dry_run: 默认 true，只预览导入清单\n",
+      "description": "把外部知识导入 feedback-inbox；外部内容不直接写入候选或正式库。\n\n:param source: obsidian（笔记导入）| router_queue（经 feishu_router 消费项目消息队列）\n:param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH（router_queue 忽略）\n:param subdir: Vault 内可选子目录（router_queue 忽略）\n:param dry_run: 默认 true，只预览导入清单\n",
       "inputSchema": {
         "properties": {
           "source": {

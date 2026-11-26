@@ -136,6 +136,7 @@ CASES: list[Case] = [
     Case("kb-steward", "steward_run", {"scope": "candidates", "dry_run": True}),
     Case("kb-steward", "kb_export", {"target": "repositories", "direction": "push", "dry_run": True}),
     Case("kb-steward", "kb_import", {"source": "obsidian", "path": "", "subdir": "", "dry_run": True}),
+    Case("kb-steward", "kb_import", {"source": "router_queue", "dry_run": True}),
 ]
 
 _TS_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:?\d{2})?")
