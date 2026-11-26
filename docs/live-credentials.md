@@ -101,6 +101,34 @@ python3 scripts/live_inject.py --strict -- python3 scripts/live_check.py
 - **跑 pytest**：子命令自带 `-p no:cacheprovider`，例如
   `-- python3 -m pytest tests/test_feishu.py -p no:cacheprovider`。
 
+## 测试专用资源
+
+原则：测试需要的一律建**测试专用实例**，与正式知识空间完全隔离，永不
+混用。清单如下（space_id 是标识符不是秘密）：
+
+| 资源 | 名称 | 标识 | 创建方式 |
+|---|---|---|---|
+| 飞书 wiki 测试空间 | 鸿雁测试空间 HongYan-Test | （首跑后填 space_id） | `scripts/live_setup_test_space.py`，幂等 |
+
+一键创建/校验（在 dev-host 或客户端终端整段复制，盲打新 secret）：
+
+```bash
+read -rs -p "App Secret: " SEC; echo; \
+printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s"}' "$SEC" \
+  | ssh user@dev-host "python3 /WORKSPACE/Dev/HongYan/scripts/live_inject.py -- python3 /WORKSPACE/Dev/HongYan/scripts/live_setup_test_space.py"; unset SEC
+```
+
+在 dev-host 本机则去掉 `ssh user@dev-host "` 与结尾引号。成功标志：
+`TEST-SPACE-OK space_id=... name=鸿雁测试空间 HongYan-Test`。
+
+对已建空间做只读联调：
+
+```bash
+read -rs -p "App Secret: " SEC; echo; \
+printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s","FEISHU_SPACE_ID":"填space_id"}' "$SEC" \
+  | ssh user@dev-host "python3 /WORKSPACE/Dev/HongYan/scripts/live_inject.py"; unset SEC
+```
+
 ## 验证记录（2026-11-26，合成凭据）
 
 - mock 飞书服务端到端 round-trip：管道注入 → auth 换取 token → wiki

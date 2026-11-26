@@ -82,6 +82,23 @@ class FeishuClient:
         return r["json"].get("data", {})
 
     # ---- wiki ----
+    def wiki_create_space(self, name: str, description: str = "") -> dict:
+        return self.request("POST", "/wiki/v2/spaces",
+                            {"name": name, "description": description})
+
+    def wiki_list_spaces(self) -> list[dict]:
+        items: list[dict] = []
+        page_token = ""
+        while True:
+            q = "?page_size=50"
+            if page_token:
+                q += f"&page_token={page_token}"
+            data = self.request("GET", f"/wiki/v2/spaces{q}")
+            items.extend(data.get("items") or [])
+            if not data.get("has_more"):
+                return items
+            page_token = data.get("page_token", "")
+
     def wiki_list_nodes(self, space_id: str, parent_node_token: str = "") -> list[dict]:
         items: list[dict] = []
         page_token = ""

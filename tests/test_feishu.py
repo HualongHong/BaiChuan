@@ -110,3 +110,32 @@ def test_push_redacts_sensitive_feedback(repo, make_feedback):
     assert "scenario-secret" not in sent
     assert "context-secret" not in sent
     assert "[REDACTED]" in sent
+    assert "[REDACTED]" in sent
+
+
+def test_wiki_create_and_list_spaces():
+    calls: list[tuple[str, str, dict | None]] = []
+
+    def fake(method, url, payload=None, headers=None, timeout=30, raw=None):
+        calls.append((method, url, payload))
+        if "tenant_access_token/internal" in url:
+            return {"status": 200,
+                    "json": {"code": 0, "tenant_access_token": "t", "expire": 7200}}
+        if method == "POST":
+            return {"status": 200,
+                    "json": {"code": 0, "data": {"space": {"space_id": "sp_test"}}}}
+        return {"status": 200,
+                "json": {"code": 0,
+                         "data": {"items": [{"space_id": "sp_test",
+                                             "name": "鸿雁测试空间 HongYan-Test"}],
+                                  "has_more": False}}}
+
+    client = FeishuClient(app_id="a", app_secret="b", transport=fake)
+    created = client.wiki_create_space("鸿雁测试空间 HongYan-Test", "测试专用")
+    assert created["space"]["space_id"] == "sp_test"
+    assert calls[1][0] == "POST" and calls[1][1].endswith("/wiki/v2/spaces")
+    assert calls[1][2]["name"] == "鸿雁测试空间 HongYan-Test"
+
+    spaces = client.wiki_list_spaces()
+    assert spaces[0]["space_id"] == "sp_test"
+    assert calls[2][0] == "GET" and "/wiki/v2/spaces?" in calls[2][1]
