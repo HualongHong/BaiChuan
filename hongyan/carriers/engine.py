@@ -1,0 +1,118 @@
+"""载体同步引擎：按 (仓库, 载体, mode) 调度驱动，三向哈希决策，base 落盘。
+
+职责边界（SPECS §3）：引擎只做调度、冲突汇总与 base 管理；
+平台差异全部在驱动内；删除不传播（decide_action 判 conflict）。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from ..paths import Layout
+from . import kb_entry_local, ledger_local, state
+from .base import decide_action
+from .registry import driver_for
+
+
+def _fetch_local(root, carrier: str, key: str):
+    if carrier == "kb_entry":
+        return kb_entry_local.fetch_local(root, key)
+    if carrier == "ledger_state":
+        return ledger_local.fetch_local(root)
+    raise ValueError(f"本地侧不支持取回载体 {carrier}")
+
+
+def sync_carrier(root, repository: dict, carrier: str, mode: str,
+                 dry_run: bool = True, client_factory=None,
+                 state_path: Path | None = None) -> dict:
+    """单 (仓库, 载体) 同步；返回结果记录（含 conflicts，永不静默覆盖）。"""
+    record = {"carrier": carrier, "mode": mode, "dry_run": dry_run,
+              "created": 0, "updated": 0, "skipped": 0,
+              "pushed": [], "pulled": [], "conflicts": [], "status": "ok"}
+    driver = driver_for(repository["type"], carrier)
+    if driver is None:
+        record["status"] = "failed"
+        record["error"] = f"平台 {repository['type']} 的载体 {carrier} 驱动未实现"
+        return record
+
+    lay = Layout(root)
+    sync_state_path = state_path or lay.sync_state
+    st = state.load_bases(sync_state_path)
+    repo_name = repository["name"]
+    base = state.base_for(st, repo_name, carrier)
+
+    local = driver.local_hashes(root, carrier)
+    remote = driver.remote_hashes(repository, carrier, client_factory)
+    keys = sorted(set(local) | set(remote))
+    plan = {k: decide_action(local.get(k), remote.get(k), base.get(k)) for k in keys}
+    record["conflicts"] = sorted(k for k, a in plan.items() if a == "conflict")
+    record["planned_push"] = sorted(k for k, a in plan.items() if a == "push")
+    record["planned_pull"] = sorted(k for k, a in plan.items() if a == "pull")
+    record["blocked"] = sorted(  # 决策需要但 mode 拦截的动作：报告给用户
+        k for k, a in plan.items()
+        if (a == "push" and mode not in ("push", "both"))
+        or (a == "pull" and mode not in ("pull", "both")))
+
+    new_base = dict(base)
+    for key, action in plan.items():
+        if action == "conflict":
+            continue  # 保留旧 base，等待人工裁决
+        if action == "skip":
+            agreed = local.get(key) if key in local else remote.get(key)
+            if agreed is not None:
+                new_base[key] = agreed  # 含首次同步建立 base
+                record["skipped"] += 1
+            continue
+        want_push = action == "push" and mode in ("push", "both")
+        want_pull = action == "pull" and mode in ("pull", "both")
+        if not (want_push or want_pull):
+            continue  # 方向被 mode 禁止：不做动作，base 维持
+        try:
+            if want_push:
+                canonical = _fetch_local(root, carrier, key)
+                outcome = driver.push(root, repository, carrier, key, canonical,
+                                      dry_run=dry_run, client_factory=client_factory)
+                record["pushed"].append(key)
+                new_base[key] = local[key]
+            else:
+                canonical = driver.fetch(repository, carrier, key, client_factory)
+                outcome = driver.pull(root, repository, carrier, key, canonical,
+                                      dry_run=dry_run)
+                record["pulled"].append(key)
+                new_base[key] = remote[key]
+        except Exception as e:  # 单项失败不阻断其余条目
+            record.setdefault("item_errors", {})[key] = f"{type(e).__name__}: {e}"
+            new_base.pop(key, None)  # 状态未知：不记录 base，下次重判
+            continue
+        if outcome in ("created", "updated", "skipped"):
+            record[outcome] += 1
+
+    if record["conflicts"]:
+        record["status"] = "conflict"
+    if record.get("item_errors"):
+        record["status"] = "failed" if record["status"] == "ok" else record["status"]
+
+    if not dry_run:
+        state.set_base(st, repo_name, carrier, new_base)
+        state.save_bases(sync_state_path, st)
+    return record
+
+
+def sync_repository(root, repository: dict, dry_run: bool = True,
+                    client_factory=None, state_path: Path | None = None) -> dict:
+    """单仓库全部声明载体的同步；失败按载体隔离。"""
+    results = []
+    failed = 0
+    for carrier, mode in repository["carriers"].items():
+        if mode == "off":
+            continue
+        try:
+            rec = sync_carrier(root, repository, carrier, mode, dry_run=dry_run,
+                               client_factory=client_factory, state_path=state_path)
+        except Exception as e:  # 载体级失败不蔓延到其他载体
+            rec = {"carrier": carrier, "mode": mode, "status": "failed", "error": str(e)}
+        if rec.get("status") in ("failed", "conflict"):
+            failed += 1
+        results.append(rec)
+    return {"name": repository["name"], "role": repository["role"],
+            "type": repository["type"], "dry_run": dry_run,
+            "results": results, "failed": failed, "ok": failed == 0}

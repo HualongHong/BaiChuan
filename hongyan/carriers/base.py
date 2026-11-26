@@ -49,32 +49,35 @@ def decide_action(local: str | None, remote: str | None, base: str | None) -> st
 
 
 class CarrierDriver(Protocol):
-    """某平台对某载体类型的读写驱动。
+    """某平台对某载体类型（或 "*" 通配）的读写驱动。
 
-    enumerate/fetch/push/pull 以 item_key（载体内稳定标识，如条目 id）为索引。
-    dry_run=True 时 push/pull 只返回计划，不产生副作用。
+    local_hashes/remote_hashes/fetch/push/pull 以 item_key（载体内稳定标识，
+    如条目 id）为索引；方法携带 carrier 参数，单一载体驱动可忽略。
+    dry_run=True 时 push/pull 只返回计划动作（created/updated/skipped），不产生副作用。
+    删除不传播：任何一侧的 key 消失由 decide_action 判为 conflict，驱动不实现删除。
     """
 
     carrier: str
     platform: str
 
-    def enumerate_local(self, root) -> dict[str, str]:
+    def local_hashes(self, root, carrier: str) -> dict[str, str]:
         """item_key -> local canonical_hash。"""
         ...
 
-    def enumerate_remote(self, repository: dict, client_factory) -> dict[str, str]:
+    def remote_hashes(self, repository: dict, carrier: str, client_factory) -> dict[str, str]:
         """item_key -> remote canonical_hash。"""
         ...
 
-    def fetch_remote(self, repository: dict, key: str, client_factory) -> Any:
-        """拉取远端条目的 canonical 形式。"""
+    def fetch(self, repository: dict, carrier: str, key: str, client_factory):
+        """拉取远端条目的 canonical 形式（pull 用）。"""
         ...
 
-    def push_item(self, repository: dict, key: str, canonical: Any,
-                  dry_run: bool, client_factory) -> str:
+    def push(self, root, repository: dict, carrier: str, key: str,
+             canonical, dry_run: bool, client_factory) -> str:
         """推送本地条目；返回 created | updated | skipped。"""
         ...
 
-    def pull_item(self, root, key: str, canonical: Any, dry_run: bool) -> str:
+    def pull(self, root, repository: dict, carrier: str, key: str,
+             canonical, dry_run: bool) -> str:
         """把远端 canonical 落入本地；返回 created | updated | skipped。"""
         ...

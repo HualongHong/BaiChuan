@@ -1,13 +1,21 @@
 """载体层：类型注册表、驱动协议、canonical 哈希与三向冲突决策。
 
 公开入口：registry.register_carrier / register_driver / driver_for；
-base.canonical_hash / decide_action / CarrierDriver / MODES。
+base.canonical_hash / decide_action / CarrierDriver / MODES；
+engine.sync_repository / sync_carrier；state base 管理。
 """
+from . import engine, kb_entry_local, ledger_local, state  # noqa: F401
 from .base import MODES, CarrierDriver, canonical_hash, decide_action
-from .registry import driver_available, driver_for, known_carriers, register_carrier, register_driver
+from .host import HostDriver
+from .registry import (  # noqa: F401
+    driver_available, driver_for, known_carriers, register_carrier, register_driver,
+)
+
+register_driver("host", "*", HostDriver())
 
 __all__ = [
     "MODES", "CarrierDriver", "canonical_hash", "decide_action",
     "driver_available", "driver_for", "known_carriers",
     "register_carrier", "register_driver",
+    "engine", "state", "kb_entry_local", "ledger_local", "HostDriver",
 ]
