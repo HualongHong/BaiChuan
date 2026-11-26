@@ -51,13 +51,14 @@ set +a
 
 - `name`：唯一名称；
 - `role`：`primary`（必须且只能有一个）或 `sync`（可有多个）；
-- `type`：`feishu`、`git` 或 `ima`；
+- `type`：`feishu`、`git`、`ima` 或 `obsidian`；
 - `space_id`：飞书空间 ID，其他类型留空；
 - `url`：知识库或仓库地址，可能属于敏感信息，真实值不要提交；
 - `enabled`：可选布尔值，默认 `true`；
 - `branch`：Git 目标的可选分支；
-- `outbox`：ima 目标的可选输出目录，也可用本地 `url` 或 `file://` 地址。
+- `outbox`：ima 目标的可选输出目录，也可用本地 `url` 或 `file://` 地址；
+- `vault` / `managed_dir`：Obsidian Vault 路径与套件专属子目录，默认管理 `HongYan/`。
 
 `kb_export(target="repositories")` 按清单同步所有启用目标；配置清单后，`target="all"` 也会执行多仓库同步。未配置清单时保留原有单库行为。本地 `knowledge/` 是唯一内容源，主库与同步库均为导出目标，不会从同步库反向覆盖本地内容。
 
-飞书目标使用独立同步状态；ima 目标生成独立 outbox；Git 目标只镜像 `knowledge/`，不修改目标仓库其他目录。Git 提交身份可通过 `HONGYAN_GIT_AUTHOR_NAME` 和 `HONGYAN_GIT_AUTHOR_EMAIL` 设置。所有目标默认先 dry-run，只有 `dry_run=false` 才创建远端节点、写 outbox 或推送 Git。单个目标失败不会阻断其他目标；正常结果不包含真实空间 ID、仓库 URL 或 outbox 路径，错误信息会经过敏感信息脱敏。
+飞书目标使用独立同步状态；ima 目标生成独立 outbox；Git 目标只镜像 `knowledge/`，不修改目标仓库其他目录；Obsidian 只管理 Vault 内专属目录，并保护未登记及手工修改的文件。Git 提交身份可通过 `HONGYAN_GIT_AUTHOR_NAME` 和 `HONGYAN_GIT_AUTHOR_EMAIL` 设置。所有目标默认先 dry-run，只有 `dry_run=false` 才创建远端节点、写 outbox 或推送 Git。单个目标失败不会阻断其他目标；正常结果不包含真实空间 ID、仓库 URL 或 outbox 路径，错误信息会经过敏感信息脱敏。

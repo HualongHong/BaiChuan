@@ -32,7 +32,8 @@ description: 鸿雁（HongYan）知识库治理技能（治理/服务端）。�
 | `steward_inbox()` | 列出待裁决项与待确认候选 |
 | `steward_inbox_resolve(item_id, action, note, merged_content)` | 裁决与确认，见下表 |
 | `verify_entry(entry_id)` | stale 条目人工核验恢复 active |
-| `kb_export(target, direction, dry_run)` | feishu-feedback（push 补推 / pull 维护拉取）、feishu（单库导出）、ima（单 outbox）、repositories（一个主库与多个同步库）、all |
+| `kb_import(source, path, subdir, dry_run)` | 导入 Obsidian 既有笔记到 feedback-inbox，跳过配置与同步目录 |
+| `kb_export(target, direction, dry_run)` | feishu-feedback、feishu、ima、obsidian、repositories（一个主库与多个同步库）、all |
 
 ### steward_inbox_resolve 动作语义
 
@@ -69,5 +70,5 @@ source: "manual | feedback | import"
 ## 多库合并与分发
 
 - **入口**：`hongyan/importers/`（git 本地路径或 URL、飞书/ima 导出文件投递 connectors/*/inbox/）把存量**知识**转为 `missing` 型 feedback 记录入 `feedback-inbox/`，随后完全走同一流水线（保证单入口）。
-- **出口**：`kb_export(target=feishu)` 把 `knowledge/` 推送正式飞书知识库空间（按 domain 建节点，按 `updated` 增量更新，stale/archived 标题加【已下线】）；`kb_export(target=ima)` 生成 `connectors/ima/outbox/` 导入包（投递式，人工/客户端批量导入正式 ima 库，供 TRAE / workbuddy 运行依赖消费）。
+- **出口**：`kb_export(target=feishu)` 把 `knowledge/` 推送正式飞书知识库空间（按 domain 建节点，按 `updated` 增量更新，stale/archived 标题加【已下线】）；`kb_export(target=ima)` 生成 ima outbox 导入包；`kb_export(target=obsidian)` 同步本地 Vault 的专属目录。均供 TRAE / WorkBuddy / DSH 等客户端消费。
 - 飞书鉴权：`FEISHU_APP_ID` / `FEISHU_APP_SECRET` 环境变量；空间 id 配在 `kb-config.yaml`。

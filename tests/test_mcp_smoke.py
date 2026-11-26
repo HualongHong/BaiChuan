@@ -125,7 +125,7 @@ def test_kb_steward_server(repo):
         tools = client.request("tools/list")["result"]["tools"]
         names = {t["name"] for t in tools}
         expected = {"steward_run", "steward_report", "steward_status", "steward_policy",
-                    "steward_inbox", "steward_inbox_resolve", "verify_entry", "kb_export"}
+                    "steward_inbox", "steward_inbox_resolve", "verify_entry", "kb_import", "kb_export"}
         assert expected <= names
 
         r = client.request("tools/call", {"name": "steward_status", "arguments": {}})

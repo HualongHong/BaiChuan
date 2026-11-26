@@ -1,0 +1,15 @@
+{
+  "name": "鸿雁反馈采集",
+  "name_zh": "鸿雁反馈采集",
+  "name_en": "HongYan Feedback Collector",
+  "description": "Collect structured knowledge feedback and record usage without granting direct knowledge-write access.",
+  "description_zh": "采集结构化知识反馈与使用信号，不允许直接修改候选区或正式知识库。",
+  "description_en": "Collect structured knowledge feedback and record usage without granting direct knowledge-write access.",
+  "source": "hongyan-kb-feedback",
+  "type": "mcp",
+  "auth_mode": "token",
+  "version": "0.1.0",
+  "minWorkbuddyVersion": "4.24.0",
+  "examples_zh": ["提交一条知识缺失反馈", "记录某条目被引用后保留"],
+  "examples_en": ["Submit feedback about missing knowledge", "Record that a referenced entry was retained"]
+}

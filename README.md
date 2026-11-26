@@ -18,7 +18,7 @@
                             ▼ ③人类确认 steward_inbox_resolve(promote)
                      knowledge/<domain>/（Git 主库）
                             ▼ ④导出推送（仅 knowledge/）
-        正式飞书知识库 + ima 知识库（outbox 投递）→ TRAE / workbuddy 运行依赖
+        正式飞书知识库 + ima 知识库（outbox 投递）+ Obsidian 本地 Vault → TRAE / workbuddy 运行依赖
 ```
 
 **铁律**：所有新知识的唯一入口是 `feedback-inbox/`；候选入库的唯一门控是人类确认；feedback 只推送到飞书 feedback 专用文件夹（即时推）、只在维护时拉回，不入 git 远端、不进 ima。
@@ -38,6 +38,11 @@ python3 -m hongyan.validate        # 校验 knowledge/ 与 candidates/ 条目
 | Kimi Code | 项目级 `.kimi-code/mcp.json` 或用户级 `~/.kimi-code/mcp.json` |
 | Claude Code | 项目根 `.mcp.json` |
 | Cursor | `.cursor/mcp.json` |
+| TRAE | MCP 设置 → 手动配置，合并 `trae.mcp.json` |
+| WorkBuddy | 项目级 `.workbuddy/mcp.json`，或使用 `connectors/workbuddy/` 中两个独立 Connector 包 |
+| DSH（DeepSeek Harness） | 合并 `dsh.cordis.yml` 中两个 MCP 客户端插件实例 |
+
+三者详细接入步骤见 `mcp-config-examples/README.md`。
 
 配置完成后，每次会话启动时 `kb-feedback` 的引导文本会自动注入（`InitializeResult.instructions`），代理即知道何时、如何提交反馈。
 
@@ -102,9 +107,29 @@ HONGYAN_RUNTIME_DIR=/absolute/path/to/HongYan-runtime
 
 该变量与 API 参数一起放在仓库外的环境文件中，再由 MCP 客户端或 shell 加载。相对路径按套件根目录解析；不设置时兼容旧行为，使用套件根目录。外部工作区首次执行自动治理时会初始化独立的本地 Git 仓库并保存现有数据，用于 `pre-steward-*` 快照，不会自动推送。
 
+## Obsidian 本地文库
+
+在环境参数文件中登记 Vault 与套件专属目录：
+
+```bash
+OBSIDIAN_VAULT_PATH=/absolute/path/to/Obsidian-Vault
+OBSIDIAN_MANAGED_DIR=HongYan
+```
+
+```text
+kb_export(target="obsidian", dry_run=true)          # 预览同步
+kb_export(target="obsidian", dry_run=false)         # 写入 Vault/HongYan/
+kb_import(source="obsidian", dry_run=true)          # 预览既有笔记导入
+kb_import(source="obsidian", dry_run=false)         # 转为 feedback，等待治理与人工确认
+```
+
+Obsidian 使用原生 Markdown + YAML frontmatter，无需安装插件。同步只管理专属目录，不修改 `.obsidian`、其他笔记或目标仓库外的文件；未登记或手工修改后的同名文件会报告冲突，不直接覆盖。导入会跳过 `.obsidian`、`.git`、`.trash`、符号链接及专属同步目录，避免循环导入。
+
+多仓库清单可添加 `{"name":"local","role":"sync","type":"obsidian","vault":"/absolute/path/to/Vault","managed_dir":"HongYan"}`。
+
 ## 多仓库同步
 
-在进程环境中设置 `HONGYAN_KB_REPOSITORIES`（格式见 `.env.example`），清单必须包含一个 `primary` 和至少一个 `sync`，支持飞书、ima 和 Git 目标。本地 `knowledge/` 是内容源，主库与同步库均为导出目标。
+在进程环境中设置 `HONGYAN_KB_REPOSITORIES`（格式见 `.env.example`），清单必须包含一个 `primary` 和至少一个 `sync`，支持飞书、ima、Git 和 Obsidian 目标。本地 `knowledge/` 是内容源，主库与同步库均为导出目标。
 
 ```text
 kb_export(target="repositories", dry_run=true)   # 预览全部启用目标

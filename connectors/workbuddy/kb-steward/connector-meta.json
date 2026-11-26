@@ -1,0 +1,15 @@
+{
+  "name": "鸿雁知识治理",
+  "name_zh": "鸿雁知识治理",
+  "name_en": "HongYan Knowledge Steward",
+  "description": "Govern team knowledge through triage, review, confirmation and multi-repository synchronization.",
+  "description_zh": "治理团队知识库，支持反馈甄别、人工确认、冲突扫描与多仓库同步。",
+  "description_en": "Govern team knowledge through triage, review, confirmation and multi-repository synchronization.",
+  "source": "hongyan-kb-steward",
+  "type": "mcp",
+  "auth_mode": "token",
+  "version": "0.1.0",
+  "minWorkbuddyVersion": "4.24.0",
+  "examples_zh": ["预览本周待处理反馈和候选条目", "将已确认知识同步到主库与同步库"],
+  "examples_en": ["Preview pending feedback and knowledge candidates", "Synchronize confirmed knowledge to primary and mirror repositories"]
+}

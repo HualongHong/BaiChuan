@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "kb-steward": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["kb-steward/server.py"],
+      "cwd": "/绝对路径/到/本仓库",
+      "env": {
+        "HONGYAN_ROOT": "${HONGYAN_ROOT}",
+        "HONGYAN_RUNTIME_DIR": "${HONGYAN_RUNTIME_DIR}",
+        "FEISHU_APP_ID": "${FEISHU_APP_ID}",
+        "FEISHU_APP_SECRET": "${FEISHU_APP_SECRET}",
+        "FEISHU_TENANT_ACCESS_TOKEN": "${FEISHU_TENANT_ACCESS_TOKEN}",
+        "HONGYAN_KB_REPOSITORIES": "${HONGYAN_KB_REPOSITORIES}"
+      },
+      "timeout": 30000
+    }
+  }
+}

@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 ROLES = {"primary", "sync"}
-TYPES = {"feishu", "git", "ima"}
+TYPES = {"feishu", "git", "ima", "obsidian"}
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
@@ -40,7 +40,7 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
         if role not in ROLES:
             raise ValueError(f"仓库 {name} 的 role 必须是 primary 或 sync")
         if repo_type not in TYPES:
-            raise ValueError(f"仓库 {name} 的 type 必须是 feishu、git 或 ima")
+            raise ValueError(f"仓库 {name} 的 type 必须是 feishu、git、ima 或 obsidian")
         enabled = repo.get("enabled", True)
         if not isinstance(enabled, bool):
             raise ValueError(f"仓库 {name} 的 enabled 必须是布尔值")
@@ -51,15 +51,20 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
             if parsed.username is not None or parsed.password is not None:
                 raise ValueError(f"仓库 {name} 的 URL 不得包含用户名或密码")
         space_id = str(repo.get("space_id", "")).strip()
+        vault = str(repo.get("vault", "")).strip()
+        managed_dir = str(repo.get("managed_dir", "HongYan")).strip()
         if repo_type == "feishu" and not space_id:
             raise ValueError(f"飞书仓库 {name} 缺少 space_id")
         if repo_type == "git" and not url:
             raise ValueError(f"Git 仓库 {name} 缺少 url")
         if repo_type == "ima" and not (repo.get("outbox") or url):
             raise ValueError(f"ima 仓库 {name} 缺少 outbox 或 url")
+        if repo_type == "obsidian" and not (vault or url):
+            raise ValueError(f"Obsidian 仓库 {name} 缺少 vault 或 url")
 
         repo.update({"name": name, "role": role, "type": repo_type,
-                     "space_id": space_id, "url": url, "enabled": enabled})
+                     "space_id": space_id, "url": url, "enabled": enabled,
+                     "vault": vault, "managed_dir": managed_dir})
         repositories.append(repo)
         names.add(name)
 

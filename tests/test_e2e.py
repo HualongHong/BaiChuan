@@ -203,3 +203,25 @@ def test_external_runtime_full_pipeline(repo, steward, make_feedback, monkeypatc
     assert (lay.reports / "latest.json").is_file()
     assert not (repo / ".steward/reports/latest.json").exists()
     assert validate_main(["--root", str(repo)]) == 0
+
+
+def test_obsidian_mcp_import_and_export(repo, steward, make_entry, monkeypatch, tmp_path):
+    vault = tmp_path / "ObsidianVault"
+    vault.mkdir()
+    (vault / "既有经验.md").write_text("# 既有经验\n\nObsidian 笔记内容", encoding="utf-8")
+    monkeypatch.setenv("OBSIDIAN_VAULT_PATH", str(vault))
+    monkeypatch.setenv("OBSIDIAN_MANAGED_DIR", "TeamKnowledge")
+
+    imported = json.loads(steward.kb_import("obsidian", dry_run=False))
+    assert len(imported["imported"]) == 1
+    make_entry(title="Obsidian MCP", body="正式条目", eid="kb_000000000206")
+
+    dry = steward.kb_export("obsidian", "push", True)
+    assert '"dry_run": true' in dry and not (vault / "TeamKnowledge").exists()
+    result = steward.kb_export("obsidian", "push", False)
+    assert '"status": "succeeded"' in result
+    entries = list((vault / "TeamKnowledge").rglob("*.md"))
+    assert len(entries) == 1 and read_entry(entries[0])[0]["id"] == "kb_000000000206"
+    assert (vault / "既有经验.md").read_text(encoding="utf-8") == "# 既有经验\n\nObsidian 笔记内容"
+    reimport = json.loads(steward.kb_import("obsidian", dry_run=True))
+    assert reimport["would_import"] == []

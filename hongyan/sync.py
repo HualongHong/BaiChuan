@@ -8,6 +8,7 @@ from . import config as cfgmod
 from .exporters.feishu_kb import export_kb
 from .exporters.git import export_git
 from .exporters.ima import export_ima
+from .exporters.obsidian import export_obsidian
 from .feishu import FeishuClient
 from .repositories import load_repositories, parse_repositories
 from .security import redact_sensitive
@@ -24,6 +25,15 @@ def _ima_outbox(repository: dict) -> str:
     return url
 
 
+def _obsidian_vault(repository: dict) -> str:
+    value = repository.get("vault") or repository["url"]
+    if value.startswith("file://"):
+        return unquote(urlsplit(value).path)
+    if "://" in value:
+        raise ValueError("Obsidian 的 vault 只支持本地路径或 file:// 路径")
+    return value
+
+
 def _public_result(repo_type: str, result: dict) -> dict:
     """限制进入模型上下文的同步结果，不回显空间 ID、URL 或本地绝对路径。"""
     if repo_type == "feishu":
@@ -31,6 +41,10 @@ def _public_result(repo_type: str, result: dict) -> dict:
     if repo_type == "ima":
         return {"files": result["files"], "written": len(result["written"]),
                 "redacted": result["redacted"]}
+    if repo_type == "obsidian":
+        return {key: result[key] for key in (
+            "status", "managed_dir", "files", "created", "updated", "skipped",
+            "deleted", "conflicts", "redacted")}
     return {key: result[key] for key in ("status", "files", "branch")} | (
         {"commit": result["commit"]} if result.get("commit") else {})
 
@@ -62,9 +76,14 @@ def sync_knowledge(root: str | Path, cfg: dict | None = None, dry_run: bool = Tr
                                    state_key=f"kb_repo_{repo['name']}")
             elif repo["type"] == "ima":
                 result = export_ima(root, dry_run=dry_run, outbox_override=_ima_outbox(repo))
+            elif repo["type"] == "obsidian":
+                result = export_obsidian(root, _obsidian_vault(repo), repo["managed_dir"], dry_run=dry_run)
             else:
                 result = export_git(root, repo, dry_run=dry_run)
             record["status"] = "planned" if dry_run else "succeeded"
+            if result.get("conflicts"):
+                record["status"] = "conflict"
+                summary["failed"] += 1
             record["result"] = _public_result(repo["type"], result)
         except Exception as e:
             record["status"] = "failed"

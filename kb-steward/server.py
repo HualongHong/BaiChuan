@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -24,9 +25,10 @@ import hongyan.triage as triage
 import hongyan.sync as syncer
 from hongyan import feedback as fbmod
 from hongyan.entries import bump_updated, iter_entries, read_entry, rel, write_entry
-from hongyan.exporters import feishu_kb, ima as ima_exporter
+from hongyan.exporters import feishu_kb, ima as ima_exporter, obsidian as obsidian_exporter
 from hongyan.feishu import FeishuClient, FeishuError
 from hongyan.feishu_feedback import pull_feedback, push_feedback
+from hongyan.importers.obsidian import import_obsidian
 from hongyan.paths import Layout, find_root
 from hongyan.repositories import registry_configured
 from hongyan.scanners import conflicts, duplicates, stale
@@ -328,10 +330,28 @@ def verify_entry(entry_id: str) -> str:
 
 
 @mcp.tool()
-def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True) -> str:
-    """导出/同步：knowledge/ → 正式飞书知识库、ima outbox；feedback → 飞书专用文件夹。
+def kb_import(source: str = "obsidian", path: str = "", subdir: str = "", dry_run: bool = True) -> str:
+    """把外部知识导入 feedback-inbox；Obsidian 笔记不直接写入候选或正式库。
 
-    :param target: feishu-feedback | feishu | ima | repositories | all
+    :param source: 当前支持 obsidian
+    :param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH
+    :param subdir: Vault 内可选子目录
+    :param dry_run: 默认 true，只预览导入清单
+    """
+    if source != "obsidian":
+        return f"错误：source 当前仅支持 obsidian，当前 {source!r}"
+    try:
+        result = import_obsidian(ROOT, path or None, subdir=subdir, dry_run=dry_run)
+        return json.dumps(result, ensure_ascii=False, indent=2)
+    except Exception as e:
+        return f"导入失败: {redact_sensitive(str(e))}"
+
+
+@mcp.tool()
+def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True) -> str:
+    """导出/同步：knowledge/ → 飞书、ima、Obsidian 或多仓库；feedback → 飞书专用文件夹。
+
+    :param target: feishu-feedback | feishu | ima | obsidian | repositories | all
     :param direction: push | pull（仅 feishu-feedback 支持 pull=维护时拉取）
     :param dry_run: 默认 true
     """
@@ -360,6 +380,17 @@ def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True
         r = ima_exporter.export_ima(ROOT, dry_run=dry_run)
         out.append(f"[ima] {json.dumps(r, ensure_ascii=False)[:1200]}")
 
+    def do_obsidian() -> None:
+        try:
+            vault = os.environ.get("OBSIDIAN_VAULT_PATH", "")
+            if not vault:
+                raise ValueError("未配置 OBSIDIAN_VAULT_PATH，Obsidian 导出已跳过")
+            managed_dir = os.environ.get("OBSIDIAN_MANAGED_DIR", "HongYan")
+            r = obsidian_exporter.export_obsidian(ROOT, vault, managed_dir, dry_run=dry_run)
+            out.append(f"[obsidian] {json.dumps(r, ensure_ascii=False)[:1200]}")
+        except Exception as e:
+            out.append(f"[obsidian] 跳过/失败: {redact_sensitive(str(e))}")
+
     def do_repositories() -> None:
         try:
             r = syncer.sync_knowledge(ROOT, cfg, dry_run=dry_run)
@@ -367,7 +398,7 @@ def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True
         except Exception as e:
             out.append(f"[repositories] 配置/同步失败: {redact_sensitive(str(e))}")
 
-    targets = ("feishu-feedback", "feishu", "ima", "repositories", "all")
+    targets = ("feishu-feedback", "feishu", "ima", "obsidian", "repositories", "all")
     if target not in targets:
         return f"错误：target 必须是 {' | '.join(targets)}，当前 {target!r}"
 
@@ -380,6 +411,8 @@ def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True
         do_feishu_kb()
     if target == "ima" or (target == "all" and not use_registry):
         do_ima()
+    if target == "obsidian" or (target == "all" and not use_registry and os.environ.get("OBSIDIAN_VAULT_PATH")):
+        do_obsidian()
     return "\n".join(out) if out else "没有可执行的导出目标"
 
 
