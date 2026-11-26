@@ -54,6 +54,18 @@ $payload | ssh <linux主机> "cd /WORKSPACE/Dev/HongYan && python3 scripts/live_
 | macOS | Keychain | `security find-generic-password -s <名> -w` |
 | Linux | libsecret / pass | `secret-tool lookup service <名>` |
 
+秘密就在本机时（无密钥环工具也可），终端内 `read -s` 读入、直接管道注入，
+不回显、不进 history（history 只记下含 `$SEC` 字面量的命令行）：
+
+```bash
+read -rs -p "App Secret: " SEC; echo
+printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s"}' "$SEC" \
+  | python3 scripts/live_inject.py
+unset SEC
+```
+
+> 注意：不要把秘密直接打进行命令本身——那会被 history 持久化。
+
 macOS 发起示例（ssh 到 Ubuntu 开发服务器）：
 
 ```bash
