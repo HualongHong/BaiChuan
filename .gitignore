@@ -19,6 +19,9 @@ service-account*.json
 .mcp.json
 .cursor/mcp.json
 
+# 待融合的外部参考项目（如实验室飞书项目源码）；仅供本地开发参考，不上传
+/lab-project/
+
 # 本机运行工作区不属于技能套件；由 HONGYAN_RUNTIME_DIR 指定或按需创建
 /archive/
 /candidates/
