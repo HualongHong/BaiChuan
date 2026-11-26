@@ -50,11 +50,14 @@ def default_transport(method: str, url: str, payload: dict | None = None,
 
 class FeishuClient:
     def __init__(self, app_id: str | None = None, app_secret: str | None = None,
-                 transport=default_transport, tenant_token: str | None = None):
+                 transport=default_transport, tenant_token: str | None = None,
+                 base: str | None = None):
         self.app_id = app_id or os.environ.get("FEISHU_APP_ID", "")
         self.app_secret = app_secret or os.environ.get("FEISHU_APP_SECRET", "")
         self._t = transport
         self._token = tenant_token or os.environ.get("FEISHU_TENANT_ACCESS_TOKEN") or None
+        # 私有部署 / Lark 国际版 / 本地 mock 可经 FEISHU_BASE_URL 改 API 根
+        self._base = (base or os.environ.get("FEISHU_BASE_URL") or BASE).rstrip("/")
 
     # ---- auth ----
     def tenant_token(self) -> str:
@@ -62,7 +65,7 @@ class FeishuClient:
             return self._token
         if not (self.app_id and self.app_secret):
             raise FeishuError("缺少 FEISHU_APP_ID / FEISHU_APP_SECRET 环境变量")
-        r = self._t("POST", f"{BASE}/auth/v3/tenant_access_token/internal",
+        r = self._t("POST", f"{self._base}/auth/v3/tenant_access_token/internal",
                     {"app_id": self.app_id, "app_secret": self.app_secret})
         code = r["json"].get("code", -1)
         if code != 0:
@@ -72,7 +75,7 @@ class FeishuClient:
 
     def request(self, method: str, path: str, payload: dict | None = None) -> dict:
         token = self.tenant_token()
-        r = self._t(method, f"{BASE}{path}", payload, {"Authorization": f"Bearer {token}"})
+        r = self._t(method, f"{self._base}{path}", payload, {"Authorization": f"Bearer {token}"})
         code = r["json"].get("code", -1)
         if code != 0:
             raise FeishuError(f"{method} {path} 失败: code={code} msg={r['json'].get('msg')}")
@@ -162,7 +165,7 @@ class FeishuClient:
                  f"filename=\"{file_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
                  ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
         token = self.tenant_token()
-        r = self._t("POST", f"{BASE}/drive/v1/medias/upload_all", None,
+        r = self._t("POST", f"{self._base}/drive/v1/medias/upload_all", None,
                     {"Authorization": f"Bearer {token}",
                      "Content-Type": f"multipart/form-data; boundary={boundary}"},
                     raw=body)
