@@ -91,6 +91,8 @@ python3 -c "import sys; sys.path.insert(0,'.'); from hongyan.importers.git impor
 
 实机联调（真实凭据）用不落盘注入：Windows 凭据管理器经 SSH 管道直接把凭据送进目标机内存中的检查进程，全程无文件环节，见 [docs/live-credentials.md](docs/live-credentials.md)。
 
+加固审计后的显式已知限制见 [docs/known-limitations.md](docs/known-limitations.md)（设计性取舍与待人工推进项）。
+
 ## 团队外成员如何提交反馈（无需 Git 权限）
 
 在飞书 feedback 专用文件夹中直接新建一篇文档，描述：遇到的问题场景、涉及的条目（如有）、期望的修正方向。维护者执行 `steward_run(scope="triage")` 时，这些文档会被自动拉回本地并进入甄别流水线（记录为 `source_agent=feishu-external`）。
