@@ -1,10 +1,18 @@
-"""主库与多个同步库的顺序同步编排。"""
+"""仓库同步编排：双轨分派。
+
+- 显式声明 carriers 的仓库（或 host 类型）→ 载体引擎（三向哈希、
+  双向模式、ledger_state，见 hongyan/carriers/engine.py）；
+- 旧式清单（carriers 为兼容推导值）→ 既有导出器路径，v1 行为不变。
+
+单目标失败不阻断其他目标，也不输出仓库地址。
+"""
 from __future__ import annotations
 
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from . import config as cfgmod
+from .carriers import engine as carrier_engine
 from .exporters.feishu_kb import export_kb
 from .exporters.git import export_git
 from .exporters.ima import export_ima
@@ -49,6 +57,48 @@ def _public_result(repo_type: str, result: dict) -> dict:
         {"commit": result["commit"]} if result.get("commit") else {})
 
 
+def _legacy_export(root: Path, cfg: dict, repository: dict, dry_run: bool,
+                   client_factory) -> dict:
+    """v1 导出器路径（旧式清单的兼容行为）。"""
+    repo_type = repository["type"]
+    if repo_type == "feishu":
+        target_cfg = dict(cfg)
+        target_cfg["feishu"] = dict(cfg.get("feishu") or {})
+        target_cfg["feishu"]["knowledge_space_id"] = repository["space_id"]
+        return export_kb(root, client_factory(), target_cfg, dry_run=dry_run,
+                         state_key=f"kb_repo_{repository['name']}")
+    if repo_type == "ima":
+        return export_ima(root, dry_run=dry_run, outbox_override=_ima_outbox(repository))
+    if repo_type == "obsidian":
+        return export_obsidian(root, _obsidian_vault(repository),
+                               repository["managed_dir"], dry_run=dry_run)
+    return export_git(root, repository, dry_run=dry_run)
+
+
+def _carrier_record(root: Path, repository: dict, dry_run: bool,
+                    client_factory) -> dict:
+    """引擎路径结果 → 对外 record 形状（status/result/error）。"""
+    res = carrier_engine.sync_repository(
+        root, repository, dry_run=dry_run, client_factory=client_factory)
+    if res["failed"] == 0:
+        status = "planned" if dry_run else "succeeded"
+        if any(r.get("status") == "conflict" for r in res["results"]):
+            status = "conflict"
+        return {"status": status,
+                "result": {"carriers": res["results"], "failed": 0}}
+    statuses = [r.get("status") for r in res["results"]]
+    status = "conflict" if "conflict" in statuses else "failed"
+    errors = [f"{r['carrier']}: {r.get('error', '')}" for r in res["results"]
+              if r.get("status") == "failed"]
+    return {"status": status,
+            "result": {"carriers": res["results"], "failed": res["failed"]},
+            "error": redact_sensitive("; ".join(errors)) if errors else ""}
+
+
+def _use_carrier_engine(repository: dict) -> bool:
+    return bool(repository.get("carriers_explicit")) or repository["type"] == "host"
+
+
 def sync_knowledge(root: str | Path, cfg: dict | None = None, dry_run: bool = True,
                    repositories: str | list[dict] | None = None, client_factory=FeishuClient) -> dict:
     """同步所有启用目标；单目标失败不阻断其他目标，也不输出仓库地址。"""
@@ -68,27 +118,19 @@ def sync_knowledge(root: str | Path, cfg: dict | None = None, dry_run: bool = Tr
             summary["results"].append(record)
             continue
         try:
-            if repo["type"] == "feishu":
-                target_cfg = dict(cfg)
-                target_cfg["feishu"] = dict(cfg.get("feishu") or {})
-                target_cfg["feishu"]["knowledge_space_id"] = repo["space_id"]
-                result = export_kb(root, client_factory(), target_cfg, dry_run=dry_run,
-                                   state_key=f"kb_repo_{repo['name']}")
-            elif repo["type"] == "ima":
-                result = export_ima(root, dry_run=dry_run, outbox_override=_ima_outbox(repo))
-            elif repo["type"] == "obsidian":
-                result = export_obsidian(root, _obsidian_vault(repo), repo["managed_dir"], dry_run=dry_run)
+            if _use_carrier_engine(repo):
+                record.update(_carrier_record(root, repo, dry_run, client_factory))
             else:
-                result = export_git(root, repo, dry_run=dry_run)
-            record["status"] = "planned" if dry_run else "succeeded"
-            if result.get("conflicts"):
-                record["status"] = "conflict"
-                summary["failed"] += 1
-            record["result"] = _public_result(repo["type"], result)
+                result = _legacy_export(root, cfg, repo, dry_run, client_factory)
+                record["status"] = "planned" if dry_run else "succeeded"
+                if result.get("conflicts"):
+                    record["status"] = "conflict"
+                record["result"] = _public_result(repo["type"], result)
         except Exception as e:
             record["status"] = "failed"
             record["error"] = redact_sensitive(str(e))
-            summary["failed"] += 1
         summary["results"].append(record)
+    summary["failed"] = sum(1 for r in summary["results"]
+                            if r.get("status") in ("failed", "conflict"))
     summary["ok"] = summary["failed"] == 0
     return summary

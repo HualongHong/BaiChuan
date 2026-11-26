@@ -99,6 +99,7 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
             raise ValueError(f"host 仓库 {name} 缺少 url（本地路径或 file:// 路径）")
 
         carriers, carriers_authority = _parse_carriers(repo.get("carriers"), name, role)
+        carriers_explicit = "carriers" in repo and isinstance(repo.get("carriers"), dict)
         authority = repo.get("authority")
         if authority is None:
             authority = carriers_authority
@@ -116,7 +117,8 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
         repo.update({"name": name, "role": role, "type": repo_type,
                      "space_id": space_id, "url": url, "enabled": enabled,
                      "vault": vault, "managed_dir": managed_dir,
-                     "carriers": carriers, "authority": authority})
+                     "carriers": carriers, "authority": authority,
+                     "carriers_explicit": carriers_explicit})
         repositories.append(repo)
         names.add(name)
 
