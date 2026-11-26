@@ -47,11 +47,12 @@ def consume_router_queue(root: str | Path, repository: dict, port,
         # dry_run 不取队列，避免把消息卡在 processing。
         return {"project_id": project, "dry_run": True, "received": 0,
                 "converted": [], "failed": [], "skipped_empty": 0,
+                "errors": {},
                 "note": "队列为原子认领语义，dry_run 不预览内容"}
     messages = port.get_pending_messages(project, limit)
     report = {"project_id": project, "dry_run": dry_run,
               "received": len(messages), "converted": [], "failed": [],
-              "skipped_empty": 0}
+              "skipped_empty": 0, "errors": {}}
     for msg in messages:
         mid = str(msg.get("id") or msg.get("message_id") or "")
         text = str(msg.get("text") or msg.get("content") or "").strip()
@@ -80,9 +81,11 @@ def consume_router_queue(root: str | Path, repository: dict, port,
                     if value:
                         rec[optional] = value
                 fbmod.write_feedback(root, rec)
-            except Exception:
+            except Exception as e:
                 port.update_message_status(project, mid, "failed")
                 report["failed"].append(mid)
+                # 失败原因脱敏后入报告：队列消费不再是无因黑盒
+                report["errors"][mid] = redact_sensitive(str(e))
                 continue
             port.update_message_status(project, mid, "done")
         report["converted"].append(mid)

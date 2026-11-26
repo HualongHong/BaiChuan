@@ -17,6 +17,7 @@ from .feishu import FeishuClient, FeishuError
 from .paths import Layout
 from .schema import new_id
 from .security import redact_sensitive
+from .state_file import write_json_atomic
 
 STATE_VERSION = 1
 
@@ -31,8 +32,7 @@ def _load_state(lay: Layout) -> dict:
 
 
 def _save_state(lay: Layout, state: dict) -> None:
-    lay.steward.mkdir(parents=True, exist_ok=True)
-    lay.sync_state.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_json_atomic(lay.sync_state, state)
 
 
 def feedback_space(cfg: dict) -> str:

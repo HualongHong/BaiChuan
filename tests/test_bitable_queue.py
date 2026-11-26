@@ -185,3 +185,22 @@ def test_queue_unresolved_project_fails_closed(ws, tmp_path):
         raise AssertionError("应抛出项目未解析错误")
     except ValueError as e:
         assert "未解析" in str(e)
+    except ValueError as e:
+        assert "router 未解析到项目" in str(e)
+
+
+def test_queue_failure_reports_redacted_error(ws, tmp_path, monkeypatch):
+    port = FakePort()
+    port.messages = [{"id": "m1", "text": "正常文本"}]
+    repo = _bitable_repo()
+
+    def boom(root, rec):
+        raise RuntimeError("disk full; api_key=supersecretvalue123")
+
+    monkeypatch.setattr(fbmod, "write_feedback", boom)
+    report = consume_router_queue(ws, repo, port, dry_run=False)
+    assert report["failed"] == ["m1"]
+    assert ("m1", "failed") in port.status_log
+    err = report["errors"]["m1"]
+    assert "supersecretvalue123" not in err
+    assert "[REDACTED]" in err

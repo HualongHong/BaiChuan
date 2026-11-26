@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from ..state_file import write_json_atomic  # noqa: F401 （re-export，兼容旧导入路径）
+
 STATE_VERSION = 1
 SECTION = "carriers"
 
@@ -29,9 +31,7 @@ def load_bases(sync_state_path: Path) -> dict:
 
 
 def save_bases(sync_state_path: Path, state: dict) -> None:
-    sync_state_path.parent.mkdir(parents=True, exist_ok=True)
-    sync_state_path.write_text(
-        json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_json_atomic(sync_state_path, state)
 
 
 def base_for(state: dict, repo: str, carrier: str) -> dict[str, str]:
