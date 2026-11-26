@@ -45,9 +45,16 @@ def sync_carrier(root, repository: dict, carrier: str, mode: str,
     base = state.base_for(st, repo_name, carrier)
 
     local = driver.local_hashes(root, carrier)
-    remote = driver.remote_hashes(root, repository, carrier, client_factory)
+    enumerable = getattr(driver, "enumerable_remote", True)
+    remote = driver.remote_hashes(root, repository, carrier, client_factory) if enumerable else {}
     keys = sorted(set(local) | set(remote))
     plan = {k: decide_action(local.get(k), remote.get(k), base.get(k)) for k in keys}
+    if not enumerable:
+        # 无远端枚举能力的投递式平台：只做 本地 vs base 的单向判定
+        plan = {k: ("skip" if base.get(k) == local[k] else "push") for k in local}
+    adjust = getattr(driver, "adjust_plan", None)
+    if adjust is not None:
+        plan = dict(adjust(root, repository, carrier, plan, local, remote, base))
     record["conflicts"] = sorted(k for k, a in plan.items() if a == "conflict")
     record["planned_push"] = sorted(k for k, a in plan.items() if a == "push")
     record["planned_pull"] = sorted(k for k, a in plan.items() if a == "pull")

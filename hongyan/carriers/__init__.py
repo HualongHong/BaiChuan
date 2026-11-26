@@ -9,6 +9,8 @@ from .base import MODES, CarrierDriver, canonical_hash, decide_action
 from .feishu_remote import FeishuKbDriver
 from .git_remote import GitDriver
 from .host import HostDriver
+from .ima_remote import ImaDriver
+from .obsidian_remote import ObsidianDriver
 from .registry import (  # noqa: F401
     driver_available, driver_for, known_carriers, register_carrier, register_driver,
 )
@@ -16,11 +18,13 @@ from .registry import (  # noqa: F401
 register_driver("host", "*", HostDriver())
 register_driver("git", "*", GitDriver())
 register_driver("feishu", "*", FeishuKbDriver())
+register_driver("obsidian", "*", ObsidianDriver())
+register_driver("ima", "*", ImaDriver())
 
 __all__ = [
     "MODES", "CarrierDriver", "canonical_hash", "decide_action",
     "driver_available", "driver_for", "known_carriers",
     "register_carrier", "register_driver",
     "engine", "state", "kb_entry_local", "ledger_local",
-    "HostDriver", "GitDriver", "FeishuKbDriver",
+    "HostDriver", "GitDriver", "FeishuKbDriver", "ObsidianDriver", "ImaDriver",
 ]

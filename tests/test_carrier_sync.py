@@ -150,10 +150,10 @@ def test_missing_driver_reports_failed(tmp_path):
 
 
 def test_unregistered_platform_driver_reports_not_implemented(ws, tmp_path):
-    # 无通配驱动的平台 + 未注册驱动载体 → 标准"驱动未实现"
-    repo = {"name": "x", "role": "sync", "type": "ima", "url": str(tmp_path / "o"),
+    # 清单类型与驱动注册表脱节（如未来新增 type 未配驱动）→ 标准"驱动未实现"
+    repo = {"name": "x", "role": "sync", "type": "future_platform", "url": str(tmp_path / "o"),
             "space_id": "", "vault": "", "managed_dir": "HongYan", "enabled": True,
-            "carriers": {"table_record": "push"}, "authority": []}
+            "carriers": {"kb_entry": "push"}, "authority": []}
     res = engine.sync_repository(ws, repo, dry_run=False)
     assert res["failed"] == 1
     assert "驱动未实现" in res["results"][0]["error"]
