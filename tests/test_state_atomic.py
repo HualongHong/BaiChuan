@@ -52,11 +52,15 @@ def _load_setup_module():
 
 
 class _FakeClient:
-    """无标记→创建分支；有标记→读回分支。"""
+    """无标记→创建分支；有标记→读回分支；spaces→列举分支。"""
 
-    def __init__(self, nodes):
+    def __init__(self, nodes, spaces=None):
         self.nodes = nodes
+        self.spaces = spaces or []
         self.created = []
+
+    def wiki_list_spaces(self):
+        return self.spaces
 
     def wiki_list_nodes(self, space_id):
         return self.nodes
@@ -92,8 +96,12 @@ def test_setup_script_reuses_existing_marker(monkeypatch, capsys):
     assert "marker=ok" in out and "TEST-SPACE-OK" in out
 
 
-def test_setup_script_requires_space_id(monkeypatch, capsys):
+def test_setup_script_lists_spaces_when_id_missing(monkeypatch, capsys):
     mod = _load_setup_module()
+    fake = _FakeClient(nodes=[], spaces=[{"space_id": "sp_1", "name": "鸿雁测试空间"}])
+    monkeypatch.setattr(mod, "FeishuClient", lambda: fake)
     monkeypatch.delenv("FEISHU_SPACE_ID", raising=False)
     assert mod.main([]) == 1
-    assert "SETUP-FAIL 缺少 space_id" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "SETUP-SPACE space_id=sp_1 name=鸿雁测试空间" in out
+    assert "--space-id" in out

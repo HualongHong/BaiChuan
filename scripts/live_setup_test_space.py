@@ -34,14 +34,22 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="测试空间校验：验证应用对指定飞书空间的读写权限并留下联调标记")
     ap.add_argument("--space-id", default=os.environ.get("FEISHU_SPACE_ID", ""),
-                    help="测试空间 id（默认取 FEISHU_SPACE_ID）")
+                    help="测试空间 id（默认取 FEISHU_SPACE_ID）；缺省时列出应用可见的空间")
     args = ap.parse_args(argv)
-    if not args.space_id:
-        print("SETUP-FAIL 缺少 space_id：请先在飞书客户端创建测试空间，"
-              "把应用机器人加为空间成员（可编辑），再传 --space-id 或 FEISHU_SPACE_ID")
-        return 1
 
     client = FeishuClient()
+    if not args.space_id:
+        # 缺省先列举应用可见空间，省去人工翻空间设置页 URL 的环节
+        try:
+            spaces = client.wiki_list_spaces()
+        except FeishuError as e:
+            print(f"SETUP-FAIL 列举空间失败: {e}")
+            return 1
+        for s in spaces:
+            print(f"SETUP-SPACE space_id={s.get('space_id')} name={s.get('name')}")
+        print("SETUP-HINT 以上是应用可见的空间；对目标空间重跑："
+              "--space-id <space_id>（或设 FEISHU_SPACE_ID）")
+        return 1
     try:
         nodes = client.wiki_list_nodes(args.space_id)
     except FeishuError as e:
