@@ -46,7 +46,9 @@ def main(argv: list[str] | None = None) -> int:
         nodes = client.wiki_list_nodes(args.space_id)
     except FeishuError as e:
         print(f"SETUP-FAIL 1/3 list_nodes: {e}")
-        print("提示：若错误码表明无权限，请在空间设置里把应用机器人加为成员（可编辑）")
+        print("提示：若错误码表明无权限，请在知识库设置里给应用授权"
+              "（成员面板不能直接加机器人：用「···→添加文档应用」，"
+              "或建群拉机器人进群后把群加为成员，均可编辑）")
         return 1
 
     markers = [n for n in nodes if n.get("title") == MARKER_TITLE]
