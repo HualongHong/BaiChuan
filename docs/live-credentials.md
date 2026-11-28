@@ -108,7 +108,10 @@ python3 scripts/live_inject.py --strict -- python3 scripts/live_check.py
 
 | 资源 | 名称 | 标识 | 创建方式 |
 |---|---|---|---|
-| 飞书 wiki 测试空间 | 鸿雁测试空间 HongYan-Test | spc_example_space_id | 人工创建（见下） |
+| 飞书 wiki 测试空间 | 鸿雁测试空间 HongYan-Test | spc_example_space_id | 人工创建（见下；wiki 建空间仅用户身份） |
+| router 注册表多维表格 | 鸿雁测试注册表 HongYan-Test-Registry | app=`bascnExampleRegistry` table=`tblRegistryExample` | 应用身份 API 代建（九字段 DDL，见 router SPEC §4.2） |
+| 测试项目库多维表格 | 鸿雁测试项目库 HongYan-Test-Project | app=`bascnExampleProject`；artifact_registry=`tblArtifactExample` metric_long=`tblMetricExample` review_table=`tblReviewExample` | 应用身份 API 代建（三张角色表） |
+| 注册表项目行 | hy-live-proj | record=`recExampleRow` | 应用身份 API 写入（指向测试空间 + 项目库） |
 
 **为什么空间要人工创建**：飞书「创建知识空间」接口仅支持
 user_access_token（用户身份），不支持应用身份（tenant_access_token），
@@ -137,35 +140,37 @@ printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s","FEISHU_S
 在 dev-host 本机则去掉 `ssh user@dev-host "` 与结尾引号。成功标志：
 `TEST-SPACE-OK space_id=...`。若报无权限错误，检查第 2 步的成员授权。
 
-## 下一轮联调准备清单（bitable / 群聊，待你备好后注入凭据）
+## 下一轮联调准备清单（群聊，bitable 资源已备齐）
 
-bitable（table_record）与群聊（router_queue）都经 feishu_router，
-除 app 凭据外还需要以下**测试专用**资源（原则同上：一律建测试实例）：
+bitable（table_record）已实机全链路验证（见下），所需资源均由应用身份
+API 代建完成。群聊（router_queue）还差两件**只能你动手**的事：
 
 | 资源 | 用途 | 准备方式 |
 |---|---|---|
-| 测试注册表多维表格 | router 的项目注册表（project_id → 各角色表/群绑定） | 新建多维表格，按 router 文档 examples/ 的 DDL 建表；「添加文档应用」授权可编辑 |
-| `FEISHU_ROUTER_REGISTRY_APP_TOKEN` | 注册表 app_token | 表格 URL 末段，注入 JSON 键 |
-| `FEISHU_ROUTER_REGISTRY_TABLE_ID` | 注册表 table_id | 表格设置页查看，注入 JSON 键 |
-| `FEISHU_ROUTER_ACCESS_KEY` | 调用方身份（自定义随机串即可） | 本地生成，注入 JSON 键 |
-| 测试群 + 机器人入群 | 群聊消息通道 | 群设置添加机器人 |
-| 事件订阅 `im.message.receive_v1` | 长连接收群消息 | 开放平台后台开启（长连接模式，无需公网回调） |
+| 测试群 + 机器人入群 | 群聊消息通道 | 飞书客户端建群 → 群设置添加本应用机器人 |
+| 事件订阅 `im.message.receive_v1` | 长连接收群消息 | 开放平台后台「事件订阅」开启该事件（使用**长连接**模式接收，无需公网回调） |
 
-注入示例（在原有 JSON 上追加四个键，registry 两个参数支持环境变量后
-启动命令完全不含标识符，不会被 live_inject 的 argv 检查拦截）：
-
-```bash
-read -rs -p "App Secret: " SEC; echo
-printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s",\
-"FEISHU_ROUTER_ACCESS_KEY":"填随机串",\
-"FEISHU_ROUTER_REGISTRY_APP_TOKEN":"填token",\
-"FEISHU_ROUTER_REGISTRY_TABLE_ID":"填table_id"}' "$SEC" \
-  | python3 scripts/live_inject.py -- python3 scripts/live_check.py
-unset SEC
-```
+完成后无需改注入文件（router 走 app 凭据 + 上面已登记的注册表标识，
+access key 只认 access_policy 表里的 sha256，见 `examples/access_policy.example.json`）。
+把机器人拉进群后，在注册表项目行 `project_chat_id` 填群 id（可选，绑定
+映射用），即可实机群消息入队 → 消费 -> feedback 全链路。
 
 router 环境的 `lark-oapi` 依赖（`pip install -e '.[dev]'`）需已安装；
 http 传输模式另设 `FEISHU_ROUTER_ENDPOINT`，不填则 stdio 拉起。
+
+## 验证记录（2026-11-28，router / bitable 实机）
+
+- **router 冒烟**：stdio 拉起 feishu_router（db 放 /dev/shm），注册表首轮
+  同步成功；access_policy（sha256 key）ACL 生效；resolve_route 锚点校验
+  通过（测试空间 + 项目库三表可达）；append/list/update_record 真实读写
+  项目库多维表格；get_pending_messages 可达；
+- **引擎级 bitable 往返**：本地镜像 → router → 真实多维表格推送创建成功，
+  二次同步幂等（skipped），反向 pull 把远端记录落进本地镜像；
+- 实机暴露并修复：`BridgePort.list_records/get_pending_messages` 未解包
+  信封（驱动迭代的是字典键），fake port 测试覆盖不到的真实缺陷；
+- 建表字段形态实机确认：bitable 建表 API 的 `type` 要整数码
+  （1=文本，3=单选，选项放 `property.options`），lark-cli 的字符串形态
+  `"text"` 会被该租户判 `99992402`。
 
 ## 验证记录（2026-11-27/28，真实租户）
 

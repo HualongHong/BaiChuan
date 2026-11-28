@@ -71,7 +71,10 @@ class BridgePort:
         return self._call(lambda c: c.resolve_route(project_id)).raise_for_status()
 
     def list_records(self, project_id: str, table_role: str) -> list[dict]:
-        return self._call(lambda c: c.list_records(project_id, table_role)).raise_for_status()
+        # 信封解包：raise_for_status 返回业务字段 dict，协议要求 list[dict]
+        data = self._call(
+            lambda c: c.list_records(project_id, table_role)).raise_for_status()
+        return list(data.get("records") or [])
 
     def append_record(self, project_id: str, table_role: str, fields: dict) -> dict:
         return self._call(
@@ -84,8 +87,10 @@ class BridgePort:
         ).raise_for_status()
 
     def get_pending_messages(self, project_id: str, limit: int = 10) -> list[dict]:
-        return self._call(
+        # 信封解包：业务字段为 {"messages": [...]}
+        data = self._call(
             lambda c: c.get_pending_messages(project_id, limit)).raise_for_status()
+        return list(data.get("messages") or [])
 
     def update_message_status(self, project_id: str, message_id: str, status: str) -> dict:
         return self._call(

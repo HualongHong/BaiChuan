@@ -204,3 +204,22 @@ def test_queue_failure_reports_redacted_error(ws, tmp_path, monkeypatch):
     err = report["errors"]["m1"]
     assert "supersecretvalue123" not in err
     assert "[REDACTED]" in err
+
+
+def test_bridge_port_unwraps_envelopes_to_lists():
+    """回归：raise_for_status 返回业务字段 dict，协议要求 list[dict]；
+    不解包时驱动迭代的是字典键（str），实机首测即暴露。"""
+    from hongyan.carriers import feishu_bitable
+
+    class _FakeResult:
+        def __init__(self, data):
+            self._data = data
+
+        def raise_for_status(self):
+            return self._data
+
+    port = feishu_bitable.BridgePort({"url": ""})
+    port._call = lambda op: _FakeResult({"records": [{"record_id": "r1"}], "count": 1})
+    assert port.list_records("p", "metric_long") == [{"record_id": "r1"}]
+    port._call = lambda op: _FakeResult({"messages": [{"message_id": "m1"}], "count": 1})
+    assert port.get_pending_messages("p") == [{"message_id": "m1"}]
