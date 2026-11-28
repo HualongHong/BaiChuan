@@ -12,12 +12,20 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 import urllib.request
 import uuid
 from pathlib import Path
 
 BASE = "https://open.feishu.cn/open-apis"
+
+# 瞬态错误有限重试（部署环境网络抖动/限流的兜底）
+MAX_ATTEMPTS = 3
+RETRY_STATUSES = {429, 500, 502, 503, 504}
+_BACKOFF_BASE = 0.5
+# 缓存的 tenant_access_token 被服务端判失效：丢弃重取并重放一次
+REAUTH_CODE = 99991668
 
 
 class FeishuError(RuntimeError):
@@ -55,28 +63,68 @@ class FeishuClient:
         self.app_id = app_id or os.environ.get("FEISHU_APP_ID", "")
         self.app_secret = app_secret or os.environ.get("FEISHU_APP_SECRET", "")
         self._t = transport
+        # 用户显式注入的短期 token：无过期信息，用到 99991668 为止；
+        # 程序自行换取的 token：按 expire 缓存（见 tenant_token）
+        self._user_token = bool(tenant_token or os.environ.get("FEISHU_TENANT_ACCESS_TOKEN"))
         self._token = tenant_token or os.environ.get("FEISHU_TENANT_ACCESS_TOKEN") or None
+        self._token_expiry = 0.0
+        self._token_lock = threading.Lock()
         # 私有部署 / Lark 国际版 / 本地 mock 可经 FEISHU_BASE_URL 改 API 根
         self._base = (base or os.environ.get("FEISHU_BASE_URL") or BASE).rstrip("/")
+
+    # ---- 传输：瞬态错误有限重试 ----
+    def _send(self, method: str, url: str, payload: dict | None = None,
+              headers: dict | None = None, raw: bytes | None = None) -> dict:
+        last_exc: OSError | None = None
+        for attempt in range(MAX_ATTEMPTS):
+            try:
+                r = self._t(method, url, payload=payload, headers=headers, raw=raw)
+            except OSError as e:  # 连接失败/超时（URLError 是 OSError 子类）
+                last_exc = e
+                if attempt + 1 < MAX_ATTEMPTS:
+                    time.sleep(_BACKOFF_BASE * (2 ** attempt))
+                    continue
+                raise
+            if r.get("status") in RETRY_STATUSES and attempt + 1 < MAX_ATTEMPTS:
+                time.sleep(_BACKOFF_BASE * (2 ** attempt))
+                continue
+            return r
+        raise FeishuError(f"{method} {url} 重试 {MAX_ATTEMPTS} 次仍失败: {last_exc}")
 
     # ---- auth ----
     def tenant_token(self) -> str:
         if self._token:
-            return self._token
+            if self._user_token or time.time() < self._token_expiry - 60:
+                return self._token
         if not (self.app_id and self.app_secret):
             raise FeishuError("缺少 FEISHU_APP_ID / FEISHU_APP_SECRET 环境变量")
-        r = self._t("POST", f"{self._base}/auth/v3/tenant_access_token/internal",
-                    {"app_id": self.app_id, "app_secret": self.app_secret})
-        code = r["json"].get("code", -1)
-        if code != 0:
-            raise FeishuError(f"获取 tenant_access_token 失败: code={code} msg={r['json'].get('msg')}")
-        self._token = r["json"]["tenant_access_token"]
-        return self._token
+        with self._token_lock:
+            if self._token and time.time() < self._token_expiry - 60:
+                return self._token  # 等锁期间已换过
+            r = self._send("POST",
+                           f"{self._base}/auth/v3/tenant_access_token/internal",
+                           {"app_id": self.app_id, "app_secret": self.app_secret})
+            code = r["json"].get("code", -1)
+            if code != 0:
+                raise FeishuError(
+                    f"获取 tenant_access_token 失败: code={code} msg={r['json'].get('msg')}")
+            self._token = r["json"]["tenant_access_token"]
+            self._token_expiry = time.time() + float(r["json"].get("expire", 7200))
+            return self._token
 
     def request(self, method: str, path: str, payload: dict | None = None) -> dict:
         token = self.tenant_token()
-        r = self._t(method, f"{self._base}{path}", payload, {"Authorization": f"Bearer {token}"})
+        r = self._send(method, f"{self._base}{path}", payload,
+                       {"Authorization": f"Bearer {token}"})
         code = r["json"].get("code", -1)
+        if code == REAUTH_CODE and not self._user_token and self._token:
+            # 缓存 token 提前失效：丢弃重取并重放一次
+            self._token = None
+            self._token_expiry = 0.0
+            token = self.tenant_token()
+            r = self._send(method, f"{self._base}{path}", payload,
+                           {"Authorization": f"Bearer {token}"})
+            code = r["json"].get("code", -1)
         if code != 0:
             raise FeishuError(f"{method} {path} 失败: code={code} msg={r['json'].get('msg')}")
         return r["json"].get("data", {})
@@ -184,10 +232,10 @@ class FeishuClient:
                  f"filename=\"{file_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
                  ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
         token = self.tenant_token()
-        r = self._t("POST", f"{self._base}/drive/v1/medias/upload_all", None,
-                    {"Authorization": f"Bearer {token}",
-                     "Content-Type": f"multipart/form-data; boundary={boundary}"},
-                    raw=body)
+        r = self._send("POST", f"{self._base}/drive/v1/medias/upload_all", None,
+                       {"Authorization": f"Bearer {token}",
+                        "Content-Type": f"multipart/form-data; boundary={boundary}"},
+                       raw=body)
         j = r["json"]
         if j.get("code", -1) != 0:
             raise FeishuError(f"upload_all 失败: code={j.get('code')} msg={j.get('msg')}")
