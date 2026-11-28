@@ -37,7 +37,7 @@ python3 -m hongyan.validate        # 校验 knowledge/ 与 candidates/ 条目
 
 ```bash
 python3 -m pytest                      # 仓库根目录：鸿雁本体
-cd routers/feishu_router && python3 -m pytest   # 飞书 Router（34 项；需 lark-oapi>=1.7.3）
+cd routers/feishu_router && python3 -m pytest   # 飞书 Router（36 项；需 lark-oapi>=1.7.3）
 cd bridge && python3 -m pytest                  # 契约层（21 项，含 Router 一致性测试）
 ```
 

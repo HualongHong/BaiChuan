@@ -265,7 +265,7 @@ ANCHOR_VALIDATION_FAILED / REGISTRY_UNAVAILABLE / DB_ERROR / ACCESS_DENIED
 
 ```bash
 pip install -e ".[dev]"
-pytest -q          # 34 项测试（26 项既有 + 8 项机器人身份）
+pytest -q          # 36 项测试（26 项既有 + 8 项机器人身份 + 2 项配置环境变量回退）
 ruff check .
 python scripts/secret_scan.py   # 密钥扫描（CI 与发布前门禁共用）
 ```

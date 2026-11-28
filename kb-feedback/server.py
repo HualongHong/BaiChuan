@@ -23,6 +23,14 @@ from hongyan.schema import ISSUE_TYPES, USAGE_EVENTS
 from hongyan.security import redact_sensitive
 
 ROOT = find_root()
+if not (ROOT / "kb-config.yaml").is_file():
+    # 部署防线：找不到工作区时快速失败，而不是把反馈写进任意 cwd
+    import os as _os
+
+    raise SystemExit(
+        "未找到 kb-config.yaml：请设置 HONGYAN_ROOT 指向知识库工作区，"
+        "或在该工作区内启动服务"
+        f"（HONGYAN_ROOT={_os.environ.get('HONGYAN_ROOT', '未设置')}，cwd={_os.getcwd()}）")
 
 INSTRUCTIONS = """你是鸿雁知识库（HongYan）的反馈采集代理。当你发现知识库中的条目存在以下情况时，调用 submit_feedback 工具：
 - missing：你反复遇到同一个未被知识库覆盖的问题；

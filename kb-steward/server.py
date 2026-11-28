@@ -35,6 +35,14 @@ from hongyan.scanners import conflicts, duplicates, stale
 from hongyan.security import redact_sensitive
 
 ROOT = find_root()
+if not (ROOT / "kb-config.yaml").is_file():
+    # 部署防线：找不到工作区时快速失败，而不是把反馈/治理数据写进任意 cwd
+    import os as _os
+
+    raise SystemExit(
+        "未找到 kb-config.yaml：请设置 HONGYAN_ROOT 指向知识库工作区，"
+        "或在该工作区内启动服务"
+        f"（HONGYAN_ROOT={_os.environ.get('HONGYAN_ROOT', '未设置')}，cwd={_os.getcwd()}）")
 LAY = Layout(ROOT)
 
 INSTRUCTIONS = """你是鸿雁知识库（HongYan）的治理代理。知识维护的唯一流程：

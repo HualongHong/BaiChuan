@@ -14,7 +14,7 @@
 ## 目录结构
 
 - `feishu_router/` —— 包本体：`tools.py`（9 个 MCP 工具）、`service.py`、`acl.py`、`handles.py`、`registry.py`、`rest.py`、`db.py`、`events.py`
-- `tests/` —— pytest 用例（34 项：26 项既有 + 8 项机器人身份）
+- `tests/` —— pytest 用例（36 项：26 项既有 + 8 项机器人身份 + 2 项配置环境变量回退）
 - `docs/` —— 对外文档：`PERMISSION_MODEL.md`（威胁边界，**必读**）、`ARCHITECTURE.md`
 - `examples/` —— 注册表 Base 创建脚本、策略与 CSV 样例
 - `scripts/` —— `secret_scan.py`，CI 也在跑
@@ -28,7 +28,7 @@
 
 ## 测试要求
 
-- `pytest -q` 必须在推送前全绿（34 passed）；CI 覆盖 Python 3.10–3.13
+- `pytest -q` 必须在推送前全绿（36 passed）；CI 覆盖 Python 3.10–3.13
 - 每加一个行为就补一条测试，参照 `tests/test_acl.py` 与 `tests/test_transport.py` 的写法
 - `python scripts/secret_scan.py` 必须 0 命中；任何被跟踪文件里都不能有凭据
 
