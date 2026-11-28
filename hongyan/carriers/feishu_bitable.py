@@ -60,7 +60,7 @@ class BridgePort:
                     headers={"Authorization": f"Bearer {self._key}"}) as client:
                 return await operation(client)
         async with McpRouterClient.connect_stdio(
-                "python", ["-m", "feishu_router", "--transport", "stdio"],
+                sys.executable, ["-m", "feishu_router", "--transport", "stdio"],
                 env={"FEISHU_ROUTER_ACCESS_KEY": self._key}) as client:
             return await operation(client)
 
