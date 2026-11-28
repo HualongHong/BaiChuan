@@ -14,7 +14,7 @@
 | 队列消费（router_queue） | 同上 | 原子认领；failed 不自动重试，人工处理 |
 | 用户级隔离 | 每用户一个 access key（team.yaml `key_env` 登记变量名） | 用户只能读写授权项目；外部协作者经 key 接触，不接触节点文件系统 |
 
-`FEISHU_ROUTER_ACCESS_KEY` 与 `FEISHU_ROUTER_ENDPOINT` 只走环境变量；team.yaml 只登记**变量名**（`key_env`），密钥值绝不落盘。router 侧写审计只记元数据（不记字段值与消息正文）。
+`FEISHU_ROUTER_ACCESS_KEY` 与 `FEISHU_ROUTER_ENDPOINT` 只走环境变量；team.yaml 只登记**变量名**（`key_env`），密钥值绝不落盘。router 侧写审计只记元数据（不记字段值与消息正文）。router 启动所需的注册表标识（`FEISHU_ROUTER_REGISTRY_APP_TOKEN`/`_TABLE_ID`）同样只走环境变量或 CLI——argv 对本机所有用户可见，联调注入会被 `scripts/live_inject.py` 拒绝；stdio 子进程的数据库路径与访问策略经 `FEISHU_ROUTER_DB_PATH`/`FEISHU_ROUTER_POLICY_FILE` 指定，避免运行产物落仓库目录。不落盘凭据注入的完整流程见 [docs/live-credentials.md](docs/live-credentials.md)。
 
 ## 文件分层
 
