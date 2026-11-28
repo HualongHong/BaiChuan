@@ -117,6 +117,19 @@ def test_shm_hygiene_and_env_isolation():
     assert not os.path.exists(tmpdir)
 
 
+def test_accepts_utf8_bom_from_powershell_pipe():
+    # Windows PowerShell 5.1 的 $OutputEncoding=[Text.Encoding]::UTF8 会把 BOM
+    # 前缀写进管道首行；消费端必须容忍（文档推荐的 Windows 注入方式）
+    payload = json.dumps({"BOM_TAG": "tag-ok", "BOM_SECRET": SYNTH_SECRET}).encode("utf-8")
+    argv = [sys.executable, INJECT, "--", sys.executable, "-c",
+            "import os;print('LEN=' + str(len(os.environ['BOM_TAG'])))"]
+    cp = subprocess.run(argv, input=b"\xef\xbb\xbf" + payload,
+                        capture_output=True, timeout=60)
+    assert cp.returncode == 0, cp.stderr
+    assert "LEN=6" in cp.stdout.decode()  # tag-ok 长度：值本身被脱敏器替换，不直印
+    assert SYNTH_SECRET not in cp.stdout.decode()
+
+
 class _MockFeishuHandler(BaseHTTPRequestHandler):
     seen: dict = {}
 

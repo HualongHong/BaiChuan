@@ -58,7 +58,9 @@ def private_dir(strict: bool = False) -> tuple[str, bool]:
 
 
 def _load_secrets() -> dict[str, str]:
-    raw = sys.stdin.read()
+    # utf-8-sig：Windows PowerShell 5.1 把 $OutputEncoding=[Text.Encoding]::UTF8
+    # 的 BOM 前缀写进管道首行，消费端必须容忍（文档推荐的客户端注入方式之一）
+    raw = sys.stdin.buffer.read().decode("utf-8-sig")
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError as e:
