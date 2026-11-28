@@ -12,7 +12,7 @@ from pathlib import Path
 from ..feishu import FeishuClient
 from ..feishu_feedback import _load_state, _save_state
 from ..paths import Layout
-from . import kb_entry_local
+from . import kb_entry_local, ledger_local
 
 
 def _push_one(client, sid, kb, dom_nodes, fm, body, dry_run):

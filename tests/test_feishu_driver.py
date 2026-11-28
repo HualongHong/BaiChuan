@@ -64,3 +64,14 @@ def test_feishu_dry_run_writes_nothing(ws, tmp_path):
     kb = next(r for r in res["results"] if r["carrier"] == "kb_entry")
     assert kb["planned_push"] == ["kb_111111111111"]
     assert fake.nodes == {} and fake.docs == {}
+
+
+def test_feishu_ledger_state_fetch_local_returns_content(ws, tmp_path):
+    # 回归：fetch_local 的 ledger_state 分支引用未导入的 ledger_local 曾会 NameError
+    from hongyan.carriers.feishu_remote import FeishuKbDriver
+
+    ledger = ws / ".steward" / "ledger.jsonl"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text('{"event":"test"}\n', encoding="utf-8")
+    got = FeishuKbDriver().fetch_local(ws, _feishu_repo(), "ledger_state", "ledger.jsonl")
+    assert got == {"content": '{"event":"test"}\n'}

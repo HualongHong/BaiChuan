@@ -113,3 +113,14 @@ def test_ima_pull_mode_fails_closed(ws, tmp_path):
     res = engine.sync_repository(ws, repo, dry_run=False)
     kb = next(r for r in res["results"] if r["carrier"] == "kb_entry")
     assert kb["status"] == "failed" and "不支持 pull" in kb["error"]
+
+
+def test_ima_ledger_state_fetch_local_returns_content(ws, tmp_path):
+    # 回归：fetch_local 的 ledger_state 分支引用未导入的 ledger_local 曾会 NameError
+    from hongyan.carriers.ima_remote import ImaDriver
+
+    ledger = ws / ".steward" / "ledger.jsonl"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text('{"event":"test"}\n', encoding="utf-8")
+    got = ImaDriver().fetch_local(ws, _ima_repo(tmp_path), "ledger_state", "ledger.jsonl")
+    assert got == {"content": '{"event":"test"}\n'}

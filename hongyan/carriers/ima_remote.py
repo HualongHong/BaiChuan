@@ -12,7 +12,7 @@ from .. import config as cfgmod
 from ..entries import iter_entries, read_entry, rel
 from ..paths import Layout
 from ..security import redact_sensitive
-from . import kb_entry_local
+from . import kb_entry_local, ledger_local
 from ..exporters.ima import RUNBOOK
 
 
