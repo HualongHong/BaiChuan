@@ -112,6 +112,7 @@ python3 scripts/live_inject.py --strict -- python3 scripts/live_check.py
 | router 注册表多维表格 | 鸿雁测试注册表 HongYan-Test-Registry | app=`bascnExampleRegistry` table=`tblRegistryExample` | 应用身份 API 代建（九字段 DDL，见 router SPEC §4.2） |
 | 测试项目库多维表格 | 鸿雁测试项目库 HongYan-Test-Project | app=`bascnExampleProject`；artifact_registry=`tblArtifactExample` metric_long=`tblMetricExample` review_table=`tblReviewExample` | 应用身份 API 代建（三张角色表） |
 | 注册表项目行 | hy-live-proj | record=`recExampleRow` | 应用身份 API 写入（指向测试空间 + 项目库） |
+| 测试群（机器人已入群） | 鸿雁联调群 | `oc_example_chat` | 人工创建；事件订阅 im.message.receive_v1 已开（长连接） |
 
 **为什么空间要人工创建**：飞书「创建知识空间」接口仅支持
 user_access_token（用户身份），不支持应用身份（tenant_access_token），
@@ -157,6 +158,20 @@ access key 只认 access_policy 表里的 sha256，见 `examples/access_policy.e
 
 router 环境的 `lark-oapi` 依赖（`pip install -e '.[dev]'`）需已安装；
 http 传输模式另设 `FEISHU_ROUTER_ENDPOINT`，不填则 stdio 拉起。
+
+## 验证记录（2026-11-28，群聊全链路实机）
+
+- 用户在测试群 @机器人 发消息（chat oc_example_chat），
+  ws 长连接即时收到（event_received，mentioned=true，elapsed_ms=0.2），
+  按 chat_binding 解析项目入队；
+- `consume_router_queue` 真实消费路径：认领 → 自动归类 missing →
+  写入 feedback-inbox（channel=router_queue）→ 置 done，队列清空；
+- 实机暴露并修复：`BridgePort.update_message_status` 参数映射错误
+  （客户端契约为 (message_ids, status)），fake port 测试掩盖；
+- 队列语义教训：get_pending_messages 是原子认领（pending→processing），
+  「轮询查看」会把消息卡在 processing——检测与消费必须同一调用路径；
+- stdio 模式实机确认：router.db 默认落 cwd（曾写进仓库目录，已清理并
+  支持 FEISHU_ROUTER_DB_PATH / FEISHU_ROUTER_POLICY_FILE 环境变量）。
 
 ## 验证记录（2026-11-28，router / bitable 实机）
 

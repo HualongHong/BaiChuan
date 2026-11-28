@@ -45,6 +45,20 @@ class BridgePort:
             "FEISHU_ROUTER_ENDPOINT", "")).strip()
         self._key = os.environ.get("FEISHU_ROUTER_ACCESS_KEY", "")
 
+    @staticmethod
+    def _stdio_args() -> list:
+        """stdio 启动参数：db 路径与 access_policy 文件经环境变量传入，
+        避免仓库目录被写入 router.db，也让受限模式（access_policy 非空）
+        在 stdio 模式下可用。"""
+        args = ["-m", "feishu_router", "--transport", "stdio"]
+        db_path = os.environ.get("FEISHU_ROUTER_DB_PATH", "").strip()
+        if db_path:
+            args += ["--db-path", db_path]
+        policy = os.environ.get("FEISHU_ROUTER_POLICY_FILE", "").strip()
+        if policy:
+            args += ["--access-policy-file", policy]
+        return args
+
     async def _with_client(self, operation):
         import sys
 
@@ -60,7 +74,7 @@ class BridgePort:
                     headers={"Authorization": f"Bearer {self._key}"}) as client:
                 return await operation(client)
         async with McpRouterClient.connect_stdio(
-                sys.executable, ["-m", "feishu_router", "--transport", "stdio"],
+                sys.executable, self._stdio_args(),
                 env={"FEISHU_ROUTER_ACCESS_KEY": self._key}) as client:
             return await operation(client)
 
@@ -93,8 +107,10 @@ class BridgePort:
         return list(data.get("messages") or [])
 
     def update_message_status(self, project_id: str, message_id: str, status: str) -> dict:
+        # 客户端契约是 (message_ids: Sequence, status)：message_id 全局唯一，
+        # project_id 不参与路由（协议形参保留以对齐 RouterPort）
         return self._call(
-            lambda c: c.update_message_status(project_id, message_id, status)
+            lambda c: c.update_message_status([message_id], status)
         ).raise_for_status()
 
 

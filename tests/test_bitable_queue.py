@@ -223,3 +223,48 @@ def test_bridge_port_unwraps_envelopes_to_lists():
     assert port.list_records("p", "metric_long") == [{"record_id": "r1"}]
     port._call = lambda op: _FakeResult({"messages": [{"message_id": "m1"}], "count": 1})
     assert port.get_pending_messages("p") == [{"message_id": "m1"}]
+
+
+def test_bridge_port_update_message_status_maps_args():
+    """回归：客户端契约是 (message_ids, status)，直接透传三元组会
+    TypeError（实机首测暴露）；message_id 全局唯一，应包成单元素列表。"""
+    import asyncio
+
+    from hongyan.carriers import feishu_bitable
+
+    captured: dict = {}
+
+    class _FakeClient:
+        async def update_message_status(self, message_ids, status):
+            captured["args"] = (message_ids, status)
+            return {"ok": True, "count": 1}
+
+    class _FakeResult:
+        def raise_for_status(self):
+            return {"count": 1}
+
+    def fake_call(op):
+        asyncio.run(op(_FakeClient()))
+        return _FakeResult()
+
+    port = feishu_bitable.BridgePort({"url": ""})
+    port._call = fake_call
+    port.update_message_status("proj", "m1", "done")
+    assert captured["args"] == (["m1"], "done")
+
+
+def test_bridge_port_stdio_args_honor_env(monkeypatch):
+    """FEISHU_ROUTER_DB_PATH / FEISHU_ROUTER_POLICY_FILE 经环境变量传给
+    stdio 子进程：否则 router.db 落仓库目录，受限模式也无从挂载策略。"""
+    from hongyan.carriers import feishu_bitable
+
+    monkeypatch.delenv("FEISHU_ROUTER_DB_PATH", raising=False)
+    monkeypatch.delenv("FEISHU_ROUTER_POLICY_FILE", raising=False)
+    assert feishu_bitable.BridgePort._stdio_args() == [
+        "-m", "feishu_router", "--transport", "stdio"]
+    monkeypatch.setenv("FEISHU_ROUTER_DB_PATH", "/dev/shm/x.db")
+    monkeypatch.setenv("FEISHU_ROUTER_POLICY_FILE", "/dev/shm/pol.json")
+    assert feishu_bitable.BridgePort._stdio_args() == [
+        "-m", "feishu_router", "--transport", "stdio",
+        "--db-path", "/dev/shm/x.db",
+        "--access-policy-file", "/dev/shm/pol.json"]

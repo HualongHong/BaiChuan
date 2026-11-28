@@ -17,7 +17,9 @@
     {"name": "FEISHU_ROUTER_ENDPOINT", "sensitive": false, "default": "", "used_by": "bitable 仓库 table_record 载体 / router_queue 消费；空 = stdio 启动 router"},
     {"name": "FEISHU_ROUTER_ACCESS_KEY", "sensitive": true, "default": "", "used_by": "feishu_router 调用方密钥（router ACL 身份）"},
     {"name": "FEISHU_ROUTER_REGISTRY_APP_TOKEN", "sensitive": true, "default": "", "used_by": "feishu_router 启动：注册表多维表格 app_token（CLI 优先；env 注入避免落 argv）"},
-    {"name": "FEISHU_ROUTER_REGISTRY_TABLE_ID", "sensitive": false, "default": "", "used_by": "feishu_router 启动：注册表 table_id（CLI 优先）"}
+    {"name": "FEISHU_ROUTER_REGISTRY_TABLE_ID", "sensitive": false, "default": "", "used_by": "feishu_router 启动：注册表 table_id（CLI 优先）"},
+    {"name": "FEISHU_ROUTER_DB_PATH", "sensitive": false, "default": "", "used_by": "stdio 拉起 router 时的 SQLite 路径（防 router.db 落仓库目录）"},
+    {"name": "FEISHU_ROUTER_POLICY_FILE", "sensitive": false, "default": "", "used_by": "stdio 拉起 router 时挂载 access_policy 文件（受限模式必备）"}
   ],
   "kb_config_keys": [
     {"path": "schema_version", "required": true},
