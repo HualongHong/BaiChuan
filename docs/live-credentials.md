@@ -80,7 +80,7 @@ unset PAYLOAD
 
 | 执行端 | 私有目录 | 保证等级 |
 |---|---|---|
-| Linux（含 Ubuntu 开发服务器） | `/dev/shm`（tmpfs） | 严格：只驻留内存 |
+| Linux（含 Ubuntu 开发服务器、UOS/麒麟等国产发行版） | `/dev/shm`（tmpfs） | 严格：只驻留内存 |
 | macOS / Windows | 系统临时目录 + 即时擦除 | 弱：数据可能短暂经过 SSD，磨损均衡使其不可可靠清除 |
 
 弱保证场景可加 `--strict` 让运行器直接拒绝回退（联调宁可不做，不留痕）：
@@ -136,6 +136,36 @@ printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s","FEISHU_S
 
 在 dev-host 本机则去掉 `ssh user@dev-host "` 与结尾引号。成功标志：
 `TEST-SPACE-OK space_id=...`。若报无权限错误，检查第 2 步的成员授权。
+
+## 下一轮联调准备清单（bitable / 群聊，待你备好后注入凭据）
+
+bitable（table_record）与群聊（router_queue）都经 feishu_router，
+除 app 凭据外还需要以下**测试专用**资源（原则同上：一律建测试实例）：
+
+| 资源 | 用途 | 准备方式 |
+|---|---|---|
+| 测试注册表多维表格 | router 的项目注册表（project_id → 各角色表/群绑定） | 新建多维表格，按 router 文档 examples/ 的 DDL 建表；「添加文档应用」授权可编辑 |
+| `FEISHU_ROUTER_REGISTRY_APP_TOKEN` | 注册表 app_token | 表格 URL 末段，注入 JSON 键 |
+| `FEISHU_ROUTER_REGISTRY_TABLE_ID` | 注册表 table_id | 表格设置页查看，注入 JSON 键 |
+| `FEISHU_ROUTER_ACCESS_KEY` | 调用方身份（自定义随机串即可） | 本地生成，注入 JSON 键 |
+| 测试群 + 机器人入群 | 群聊消息通道 | 群设置添加机器人 |
+| 事件订阅 `im.message.receive_v1` | 长连接收群消息 | 开放平台后台开启（长连接模式，无需公网回调） |
+
+注入示例（在原有 JSON 上追加四个键，registry 两个参数支持环境变量后
+启动命令完全不含标识符，不会被 live_inject 的 argv 检查拦截）：
+
+```bash
+read -rs -p "App Secret: " SEC; echo
+printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s",\
+"FEISHU_ROUTER_ACCESS_KEY":"填随机串",\
+"FEISHU_ROUTER_REGISTRY_APP_TOKEN":"填token",\
+"FEISHU_ROUTER_REGISTRY_TABLE_ID":"填table_id"}' "$SEC" \
+  | python3 scripts/live_inject.py -- python3 scripts/live_check.py
+unset SEC
+```
+
+router 环境的 `lark-oapi` 依赖（`pip install -e '.[dev]'`）需已安装；
+http 传输模式另设 `FEISHU_ROUTER_ENDPOINT`，不填则 stdio 拉起。
 
 ## 验证记录（2026-11-27/28，真实租户）
 

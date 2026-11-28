@@ -9,8 +9,10 @@
     --http-host               Streamable HTTP 监听地址（默认 127.0.0.1）
     --http-port               Streamable HTTP 端口（默认 8765）
     --group-policy            mention | open（默认 mention）
-    --registry-app-token      项目注册表所在多维表格的 app_token（必填）
-    --registry-table-id       项目注册表的 table_id（必填）
+    --registry-app-token      项目注册表所在多维表格的 app_token（必填，或环境变量
+                              FEISHU_ROUTER_REGISTRY_APP_TOKEN）
+    --registry-table-id       项目注册表的 table_id（必填，或环境变量
+                              FEISHU_ROUTER_REGISTRY_TABLE_ID）
     --registry-sync-interval  注册表同步间隔秒数（默认 300）
     --anchor-cache-ttl        锚点校验结果缓存秒数（默认 60）
     --log-level               DEBUG | INFO | WARNING（默认 INFO）
@@ -21,7 +23,9 @@ SPEC v2.1 增补新增三个：
     --access-policy-file      ACL JSON 文件路径，启动时幂等导入 access_policy
     --read-only               一键关闭全部写工具
 
-环境变量：v2.0 的 FEISHU_APP_ID / FEISHU_APP_SECRET，加上 v2.1 的 FEISHU_ROUTER_ACCESS_KEY。
+环境变量：v2.0 的 FEISHU_APP_ID / FEISHU_APP_SECRET，加上 v2.1 的
+FEISHU_ROUTER_ACCESS_KEY；registry 两个参数支持环境变量是为了让启动命令可以不
+含任何标识符（argv 对本机所有用户可见，联调注入时会被 live_inject 拒绝）。
 """
 
 from __future__ import annotations
@@ -191,8 +195,10 @@ def config_from_args(argv: Optional[Sequence[str]] = None) -> RouterConfig:
         http_host=pick(args.http_host, None, DEFAULT_HTTP_HOST),
         http_port=int(pick(args.http_port, None, DEFAULT_HTTP_PORT)),
         group_policy=pick(args.group_policy, None, DEFAULT_GROUP_POLICY),
-        registry_app_token=pick(args.registry_app_token, None, ""),
-        registry_table_id=pick(args.registry_table_id, None, ""),
+        registry_app_token=pick(args.registry_app_token,
+                                "FEISHU_ROUTER_REGISTRY_APP_TOKEN", ""),
+        registry_table_id=pick(args.registry_table_id,
+                               "FEISHU_ROUTER_REGISTRY_TABLE_ID", ""),
         registry_sync_interval=int(
             pick(args.registry_sync_interval, None, DEFAULT_SYNC_INTERVAL)
         ),
