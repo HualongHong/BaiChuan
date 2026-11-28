@@ -139,3 +139,26 @@ def test_wiki_create_and_list_spaces():
     spaces = client.wiki_list_spaces()
     assert spaces[0]["space_id"] == "sp_test"
     assert calls[2][0] == "GET" and "/wiki/v2/spaces?" in calls[2][1]
+
+
+def test_wiki_create_node_sends_explicit_node_type():
+    # 该租户隐式缺省 node_type 报 99992402（2026-11-27 实机确认），必须显式 origin
+    calls: list[tuple[str, str, dict | None]] = []
+
+    def fake(method, url, payload=None, headers=None, timeout=30, raw=None):
+        calls.append((method, url, payload))
+        if "tenant_access_token/internal" in url:
+            return {"status": 200,
+                    "json": {"code": 0, "tenant_access_token": "t", "expire": 7200}}
+        return {"status": 200,
+                "json": {"code": 0, "data": {"node": {"node_token": "nd_t"}}}}
+
+    client = FeishuClient(app_id="a", app_secret="b", transport=fake)
+    node = client.wiki_create_node("sp_test", "测试节点")
+    assert node["node"]["node_token"] == "nd_t"
+    create = calls[1]
+    assert create[0] == "POST" and create[1].endswith("/wiki/v2/spaces/sp_test/nodes")
+    assert create[2]["node_type"] == "origin"
+    assert create[2]["obj_type"] == "docx"
+    assert create[2]["title"] == "测试节点"
+    assert "parent_node_token" not in create[2]

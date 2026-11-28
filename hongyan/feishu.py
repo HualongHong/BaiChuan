@@ -126,7 +126,9 @@ class FeishuClient:
 
     def wiki_create_node(self, space_id: str, title: str, obj_type: str = "docx",
                          obj_token: str = "", parent_node_token: str = "") -> dict:
-        payload: dict = {"obj_type": obj_type, "title": title}
+        # node_type 必填：该租户隐式缺省报 99992402（2026-11-27 实机确认）；
+        # 本客户端只创建实体节点，shortcut 不在支持范围
+        payload: dict = {"obj_type": obj_type, "title": title, "node_type": "origin"}
         if obj_token:
             payload["obj_token"] = obj_token
         if parent_node_token:

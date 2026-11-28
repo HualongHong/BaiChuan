@@ -108,7 +108,7 @@ python3 scripts/live_inject.py --strict -- python3 scripts/live_check.py
 
 | 资源 | 名称 | 标识 | 创建方式 |
 |---|---|---|---|
-| 飞书 wiki 测试空间 | 鸿雁测试空间 HongYan-Test | （建好后填 space_id） | 人工创建（见下） |
+| 飞书 wiki 测试空间 | 鸿雁测试空间 HongYan-Test | spc_example_space_id | 人工创建（见下） |
 
 **为什么空间要人工创建**：飞书「创建知识空间」接口仅支持
 user_access_token（用户身份），不支持应用身份（tenant_access_token），
@@ -136,6 +136,13 @@ printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s","FEISHU_S
 
 在 dev-host 本机则去掉 `ssh user@dev-host "` 与结尾引号。成功标志：
 `TEST-SPACE-OK space_id=...`。若报无权限错误，检查第 2 步的成员授权。
+
+## 验证记录（2026-11-27/28，真实租户）
+
+- `live_setup_test_space.py --space-id spc_example_space_id` 输出
+  `TEST-SPACE-OK`：应用身份可列节点、可建标记节点（幂等）；
+- 实机确认该租户 `wiki create node` 必须显式 `node_type: "origin"`，
+  隐式缺省报 `99992402`（已固化进 `hongyan/feishu.py` 与单测）。
 
 ## 验证记录（2026-11-26，合成凭据）
 

@@ -34,7 +34,7 @@
 - 鉴权：`FEISHU_APP_ID` / `FEISHU_APP_SECRET` 环境变量 → `tenant_access_token`。
 - 同步映射存 `.steward/sync-state.json`（feedback 的 pushed/pulled、kb 的 entry→node 映射、索引文档）。**该文件已 gitignore**，含租户内节点 token。
 - 防循环：推送过的文档按 `feedback_id` 记录，拉回过的文档按 `node_token` 记录；外部提交拉回后标 `sync_status=pulled`，推送自动跳过。
-- 个别接口字段（导入任务 `point` 的挂载结构、wiki 节点字段命名）以真实租户联调为准；客户端 transport 可整体注入（见 `tests/test_feishu.py` 的 fake transport 写法）。
+- 已实机确认（2026-11-27）：该租户 `wiki create node` 必须显式传 `node_type: "origin"`，隐式缺省报 `99992402`；`exporters/feishu_kb.py` 的导入任务 `point` 挂载结构仍以真实租户联调为准。客户端 transport 可整体注入（见 `tests/test_feishu.py` 的 fake transport 写法）。
 
 ## 回滚
 
