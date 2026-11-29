@@ -18,6 +18,9 @@ PYTHON = sys.executable
 EXPECTED_TOOLS = [
     "append_record",
     "bind_chat_to_project",
+    "docx_append_text",
+    "docx_read",
+    "docx_replace_text",
     "get_pending_messages",
     "get_project_by_chat",
     "list_projects",
@@ -25,6 +28,10 @@ EXPECTED_TOOLS = [
     "resolve_route",
     "update_message_status",
     "update_record",
+    "wiki_create_node",
+    "wiki_list_nodes",
+    "wiki_tree",
+    "wiki_update_node_title",
 ]
 
 ERROR_CODES = {

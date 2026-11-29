@@ -20,6 +20,10 @@ TABLE_ROLES = (
     ROLE_REVIEW_TABLE,
 )
 
+#: v2.2 虚拟角色：wiki/docx 工具的 ACL 授权单元（SPEC v2.2 §2）。
+#: 不进 TABLE_ROLES、不参与 bitable 的 _resolve_role，只用于 ACL 判定。
+WIKI_ROLE = "wiki"
+
 #: 角色 -> Project 上的表标识字段名
 ROLE_TABLE_FIELDS = {
     ROLE_ARTIFACT_REGISTRY: "registry_table_id",

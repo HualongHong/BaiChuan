@@ -23,7 +23,7 @@ from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
 from .db import Database
 from .errors import ACCESS_DENIED, RouterError
 from .logs import StructuredLogger
-from .models import TABLE_ROLES
+from .models import TABLE_ROLES, WIKI_ROLE
 
 DEFAULT_TENANT = "default"
 
@@ -85,7 +85,8 @@ class Principal:
 
     def roles_for(self, mode: str) -> FrozenSet[str]:
         if self.unrestricted:
-            return frozenset(TABLE_ROLES)
+            # 开放模式 principal 拥有全部能力，含 v2.2 的 wiki 虚拟角色
+            return frozenset(TABLE_ROLES) | {WIKI_ROLE}
         return self.read_roles if mode == "read" else self.write_roles
 
 

@@ -33,7 +33,7 @@ from .errors import (
 )
 from .handles import project_refs, resolve_role
 from .logs import StructuredLogger
-from .models import TABLE_ROLES, Project
+from .models import TABLE_ROLES, WIKI_ROLE, Project
 from .queue import MessageQueue
 from .registry import Registry
 
@@ -44,6 +44,9 @@ BATCH_INTERVAL_SECONDS = 0.5
 #: 受控读的分页
 PAGE_SIZE_DEFAULT = 50
 PAGE_SIZE_MAX = 500
+
+#: v2.2：wiki/docx 写上限（SPEC v2.2 §3.3）
+DOCS_LINE_MAX = 500
 
 #: 上游报错里表示「记录不存在」的关键词 -> INVALID_STATUS
 _NOT_FOUND_HINTS = ("not found", "not exist", "不存在", "找不到")
@@ -265,6 +268,11 @@ class RouterService:
                 capabilities.append("read:%s" % role)
             if role in principal.roles_for("write"):
                 capabilities.append("write:%s" % role)
+        # v2.2：wiki 虚拟角色的能力声明（SPEC v2.2 §2）
+        if WIKI_ROLE in principal.roles_for("read"):
+            capabilities.append("wiki:read")
+        if WIKI_ROLE in principal.roles_for("write"):
+            capabilities.append("wiki:write")
 
         refs = project_refs(project)
         tables: Dict[str, Any] = {}
@@ -721,6 +729,182 @@ class RouterService:
             "record_ids": record_ids,
             "fields_dropped": sorted(set(dropped)),
         }
+
+    # ------------------------------------------------------------------
+    # v2.2 wiki/docx 受控工具（SPEC v2.2 §3）
+    # ------------------------------------------------------------------
+    def _wiki_run(
+        self,
+        project_id: str,
+        principal: Optional[Principal],
+        mode: str,
+        action: str,
+        table_role: str,
+        record_id: str,
+        op,
+    ) -> Dict[str, Any]:
+        """v2.2 工具公共骨架：身份→项目→wiki 角色闸门 → op(project) → 审计。
+
+        op 返回业务字段 dict；越权统一 ACCESS_DENIED（与项目不存在不可区分），
+        读/写都落审计（table_role 记 wiki / docx 语义层，只记元数据）。
+        """
+        started = time.perf_counter()
+        try:
+            principal = self._principal(principal)
+            project_id = (project_id or "").strip()
+            if not project_id:
+                raise RouterError(PROJECT_NOT_FOUND, "project_id 不能为空")
+            self._acl.require_project(principal, project_id)
+            project, error = self._load_project(project_id)
+            if error is not None:
+                err = (error.get("error") or {})
+                raise RouterError(
+                    err.get("code", PROJECT_NOT_FOUND), err.get("message", "")
+                )
+            if mode == "write":
+                self._acl.require_write(principal, project_id, WIKI_ROLE)
+            else:
+                self._acl.require_role(principal, project_id, WIKI_ROLE, "read")
+            result = op(project)
+        except RouterError as exc:
+            self._audit(
+                principal, project_id, table_role, action, record_id,
+                "denied", exc.code, started,
+            )
+            return fail(exc.code, exc.message)
+        except Exception as exc:
+            code = self._upstream_code(exc)
+            self._log.error(
+                "wiki_tool_failed", action=action, project_id=project_id,
+                reason=str(exc),
+            )
+            self._audit(
+                principal, project_id, table_role, action, record_id,
+                "error", code, started,
+            )
+            return fail(code, "%s 失败: %s" % (action, exc))
+        self._audit(
+            principal, project_id, table_role, action, record_id, "ok", "", started
+        )
+        out: Dict[str, Any] = {"ok": True, "project_id": project_id}
+        out.update(result)
+        return out
+
+    @staticmethod
+    def _check_doc_lines(lines: Any) -> List[str]:
+        if not isinstance(lines, list) or not all(isinstance(l, str) for l in lines):
+            raise RouterError(INVALID_STATUS, "lines 必须是字符串数组")
+        if len(lines) > DOCS_LINE_MAX:
+            raise RouterError(
+                INVALID_STATUS, "lines 超过单次上限 %d 行" % DOCS_LINE_MAX
+            )
+        return lines
+
+    def wiki_list_nodes(
+        self,
+        project_id: str,
+        parent_node_token: str = "",
+        principal: Optional[Principal] = None,
+    ) -> Dict[str, Any]:
+        def op(project: Project) -> Dict[str, Any]:
+            nodes = self.rest.wiki_list_nodes(project.space_id, parent_node_token)
+            return {"nodes": nodes, "count": len(nodes)}
+
+        return self._wiki_run(
+            project_id, principal, "read", "list_nodes", WIKI_ROLE, "", op
+        )
+
+    def wiki_create_node(
+        self,
+        project_id: str,
+        title: str,
+        parent_node_token: str = "",
+        obj_type: str = "docx",
+        principal: Optional[Principal] = None,
+    ) -> Dict[str, Any]:
+        def op(project: Project) -> Dict[str, Any]:
+            node = self.rest.wiki_create_node(
+                project.space_id, title, parent_node_token, obj_type
+            )
+            return {"node": node}
+
+        return self._wiki_run(
+            project_id, principal, "write", "create_node", WIKI_ROLE,
+            parent_node_token, op,
+        )
+
+    def wiki_update_node_title(
+        self,
+        project_id: str,
+        node_token: str,
+        title: str,
+        principal: Optional[Principal] = None,
+    ) -> Dict[str, Any]:
+        return self._wiki_run(
+            project_id, principal, "write", "update_node_title", WIKI_ROLE,
+            node_token,
+            lambda p: {"node": self.rest.wiki_update_node_title(
+                p.space_id, node_token, title)},
+        )
+
+    def wiki_tree(
+        self,
+        project_id: str,
+        principal: Optional[Principal] = None,
+    ) -> Dict[str, Any]:
+        def op(project: Project) -> Dict[str, Any]:
+            nodes = self.rest.wiki_tree(project.space_id)
+            return {"nodes": nodes, "count": len(nodes)}
+
+        return self._wiki_run(
+            project_id, principal, "read", "tree", WIKI_ROLE, "", op
+        )
+
+    def docx_read(
+        self,
+        project_id: str,
+        document_id: str,
+        principal: Optional[Principal] = None,
+    ) -> Dict[str, Any]:
+        return self._wiki_run(
+            project_id, principal, "read", "docx_read", "docx", document_id,
+            lambda p: {"content": self.rest.docx_raw_content(document_id)},
+        )
+
+    def docx_append_text(
+        self,
+        project_id: str,
+        document_id: str,
+        lines: Any,
+        principal: Optional[Principal] = None,
+    ) -> Dict[str, Any]:
+        # 校验放在 op 内：越权时 ACCESS_DENIED 优先于参数错误，不泄露有效性信息
+        def op(project: Project) -> Dict[str, Any]:
+            checked = self._check_doc_lines(lines)
+            appended = self.rest.docx_append_text(document_id, checked)
+            return {"document_id": document_id, "appended": appended}
+
+        return self._wiki_run(
+            project_id, principal, "write", "docx_append", "docx",
+            document_id, op,
+        )
+
+    def docx_replace_text(
+        self,
+        project_id: str,
+        document_id: str,
+        lines: Any,
+        principal: Optional[Principal] = None,
+    ) -> Dict[str, Any]:
+        def op(project: Project) -> Dict[str, Any]:
+            checked = self._check_doc_lines(lines)
+            self.rest.docx_replace_text(document_id, checked)
+            return {"document_id": document_id, "replaced": True}
+
+        return self._wiki_run(
+            project_id, principal, "write", "docx_replace", "docx",
+            document_id, op,
+        )
 
     # ------------------------------------------------------------------
     # 受控写入纪律（单表串行、批 ≤200、批间 0.5–1s）

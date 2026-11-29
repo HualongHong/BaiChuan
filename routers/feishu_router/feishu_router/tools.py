@@ -1,10 +1,12 @@
-"""MCP 工具层：暴露 SPEC §7 的 6 个工具 + SPEC v2.1 增补的 3 个受控读写工具。
+"""MCP 工具层：暴露 SPEC §7 的 6 个工具 + SPEC v2.1 增补的 3 个受控读写工具
++ SPEC v2.2 增补的 7 个 wiki/docx 受控工具。
 
-共 9 个工具。三个要点：
+共 16 个工具。三个要点：
 
 1. **身份解析**：每个工具调用都通过 `ctx` 解析调用方身份（HTTP Bearer 头 > stdio 会话 key >
    clientInfo.name 兜底），解析结果作为 principal 传给业务层。
-2. **句柄化**：`resolve_route` 不再返回 `base_app_token` / `table_id`，只返回不透明 `ref`。
+2. **句柄化**：`resolve_route` 不再返回 `base_app_token` / `table_id`，只返回不透明 `ref`；
+   wiki/docx 工具的空间由服务端从注册表解析，调用方不得传 space_id。
 3. **不阻塞事件循环**：业务层是同步实现（SQLite + httpx），这里用 `asyncio.to_thread` 卸载，
    避免飞书 API 往返卡住同一进程里的其他请求。
 """
@@ -29,9 +31,12 @@ from .service import RouterService
 SERVER_NAME = "feishu-project-router"
 
 INSTRUCTIONS = (
-    "飞书项目路由 MCP Server（v2.1）。确定性路由：project_id -> 空间/群 -> 项目语义表句柄。"
+    "飞书项目路由 MCP Server（v2.2）。确定性路由：project_id -> 空间/群 -> 项目语义表句柄。"
     "数据层标识（base_app_token / table_id）不再返回，只返回不透明 ref 句柄；"
     "请用 resolve_route 拿到的 tables[].ref 或语义角色名调用 list_records / append_record / update_record。"
+    "v2.2 起新增 wiki/docx 受控工具（wiki_list_nodes / wiki_create_node / wiki_update_node_title / "
+    "wiki_tree / docx_read / docx_append_text / docx_replace_text）：空间由服务端解析，"
+    "授权经 access_policy 的 wiki 虚拟角色；正文内容 router 不做过滤，脱敏是调用方职责。"
     "所有工具都按调用方身份做过项目级 ACL 判定，越权返回 ACCESS_DENIED。"
     "所有失败返回 {ok:false, error:{code, message}}，错误码固定为 "
     "PROJECT_NOT_FOUND / PROJECT_ARCHIVED / BINDING_CONFLICT / INVALID_STATUS / "
@@ -306,5 +311,144 @@ def build_server(
             principal,
         )
         return _log_call("update_record", result, project_id=project_id)
+
+    # ------------------------------------------------------------------
+    # 10-16. wiki/docx 受控工具（SPEC v2.2 §3）
+    # ------------------------------------------------------------------
+    @mcp.tool(
+        name="wiki_list_nodes",
+        description=(
+            "列出项目 wiki 空间的子节点。space_id 由服务端从注册表解析，调用方不得传入。"
+            "返回 node_token / obj_token / obj_type / title / has_child 等 L1 协作层标识；"
+            "需要 wiki:read 能力，越权返回 ACCESS_DENIED。"
+        ),
+    )
+    async def wiki_list_nodes(
+        project_id: str, parent_node_token: str = "", ctx: Context = None
+    ) -> Dict[str, Any]:
+        principal, error = _resolve_principal(ctx)
+        if error is not None:
+            return _log_call("wiki_list_nodes", error, project_id=project_id)
+        result = await asyncio.to_thread(
+            service.wiki_list_nodes, project_id, parent_node_token, principal
+        )
+        return _log_call("wiki_list_nodes", result, project_id=project_id)
+
+    @mcp.tool(
+        name="wiki_create_node",
+        description=(
+            "在项目 wiki 空间创建实体节点（默认 docx，node_type=origin）。"
+            "title 必填；parent_node_token 可选。返回创建后的节点记录。"
+            "需要 wiki:write 能力；写操作落审计（只记元数据）。"
+        ),
+    )
+    async def wiki_create_node(
+        project_id: str,
+        title: str,
+        parent_node_token: str = "",
+        obj_type: str = "docx",
+        ctx: Context = None,
+    ) -> Dict[str, Any]:
+        principal, error = _resolve_principal(ctx)
+        if error is not None:
+            return _log_call("wiki_create_node", error, project_id=project_id)
+        result = await asyncio.to_thread(
+            service.wiki_create_node,
+            project_id, title, parent_node_token, obj_type, principal
+        )
+        return _log_call("wiki_create_node", result, project_id=project_id)
+
+    @mcp.tool(
+        name="wiki_update_node_title",
+        description=(
+            "更新项目 wiki 空间内节点的标题。需要 wiki:write 能力；写操作落审计。"
+        ),
+    )
+    async def wiki_update_node_title(
+        project_id: str, node_token: str, title: str, ctx: Context = None
+    ) -> Dict[str, Any]:
+        principal, error = _resolve_principal(ctx)
+        if error is not None:
+            return _log_call(
+                "wiki_update_node_title", error, project_id=project_id
+            )
+        result = await asyncio.to_thread(
+            service.wiki_update_node_title,
+            project_id, node_token, title, principal
+        )
+        return _log_call("wiki_update_node_title", result, project_id=project_id)
+
+    @mcp.tool(
+        name="wiki_tree",
+        description=(
+            "递归列出项目 wiki 空间全部节点（服务端 walk，扁平返回）。"
+            "feedback 拉取等全量扫描场景用。需要 wiki:read 能力。"
+        ),
+    )
+    async def wiki_tree(
+        project_id: str, ctx: Context = None
+    ) -> Dict[str, Any]:
+        principal, error = _resolve_principal(ctx)
+        if error is not None:
+            return _log_call("wiki_tree", error, project_id=project_id)
+        result = await asyncio.to_thread(
+            service.wiki_tree, project_id, principal
+        )
+        return _log_call("wiki_tree", result, project_id=project_id)
+
+    @mcp.tool(
+        name="docx_read",
+        description=(
+            "读取项目 wiki 空间内 docx 文档的纯文本内容。"
+            "需要 wiki:read 能力；返回 {\"content\": ...}。"
+        ),
+    )
+    async def docx_read(
+        project_id: str, document_id: str, ctx: Context = None
+    ) -> Dict[str, Any]:
+        principal, error = _resolve_principal(ctx)
+        if error is not None:
+            return _log_call("docx_read", error, project_id=project_id)
+        result = await asyncio.to_thread(
+            service.docx_read, project_id, document_id, principal
+        )
+        return _log_call("docx_read", result, project_id=project_id)
+
+    @mcp.tool(
+        name="docx_append_text",
+        description=(
+            "向项目 wiki 空间内 docx 文档追加文本块（空行跳过，单行截断 2000 字符，"
+            "单次 ≤500 行）。正文内容 router 不过滤，脱敏是调用方职责。"
+            "需要 wiki:write 能力；写操作落审计。"
+        ),
+    )
+    async def docx_append_text(
+        project_id: str, document_id: str, lines: List[str], ctx: Context = None
+    ) -> Dict[str, Any]:
+        principal, error = _resolve_principal(ctx)
+        if error is not None:
+            return _log_call("docx_append_text", error, project_id=project_id)
+        result = await asyncio.to_thread(
+            service.docx_append_text, project_id, document_id, lines, principal
+        )
+        return _log_call("docx_append_text", result, project_id=project_id)
+
+    @mcp.tool(
+        name="docx_replace_text",
+        description=(
+            "整文替换项目 wiki 空间内 docx 文档：先批量删除根块下全部子块再追加新行。"
+            "单次 ≤500 行，单行截断 2000 字符。需要 wiki:write 能力；写操作落审计。"
+        ),
+    )
+    async def docx_replace_text(
+        project_id: str, document_id: str, lines: List[str], ctx: Context = None
+    ) -> Dict[str, Any]:
+        principal, error = _resolve_principal(ctx)
+        if error is not None:
+            return _log_call("docx_replace_text", error, project_id=project_id)
+        result = await asyncio.to_thread(
+            service.docx_replace_text, project_id, document_id, lines, principal
+        )
+        return _log_call("docx_replace_text", result, project_id=project_id)
 
     return mcp

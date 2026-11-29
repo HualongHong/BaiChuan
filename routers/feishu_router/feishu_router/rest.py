@@ -256,3 +256,112 @@ class FeishuRest:
             if record_id:
                 out.append(str(record_id))
         return out
+
+    # -- v2.2：wiki/docx 受控工具 --------------------------------------
+    # 单对象操作，不做 bitable 那类分批；写操作非幂等，不做自动重试
+    # （SPEC v2.2 §3.3）。L1 标识（space_id / node_token / obj_token）由
+    # 调用方从注册表项目解析后传入，本层不感知 ACL。
+
+    def wiki_list_nodes(self, space_id: str, parent_node_token: str = "") -> List[dict]:
+        items: List[dict] = []
+        page_token = ""
+        while True:
+            params: Dict[str, Any] = {
+                "page_size": 50,
+                "parent_node_token": parent_node_token,
+            }
+            if page_token:
+                params["page_token"] = page_token
+            data = self._get(
+                "/open-apis/wiki/v2/spaces/%s/nodes" % space_id, params
+            )
+            items.extend(data.get("items") or [])
+            if not data.get("has_more"):
+                return items
+            page_token = data.get("page_token") or ""
+            if not page_token:
+                return items
+
+    def wiki_create_node(
+        self,
+        space_id: str,
+        title: str,
+        parent_node_token: str = "",
+        obj_type: str = "docx",
+    ) -> Dict[str, Any]:
+        # node_type=origin 必填：该租户隐式缺省报 99992402（2026-11-27 实机确认）
+        payload: Dict[str, Any] = {
+            "obj_type": obj_type,
+            "title": title,
+            "node_type": "origin",
+        }
+        if parent_node_token:
+            payload["parent_node_token"] = parent_node_token
+        return self._request(
+            "POST",
+            "/open-apis/wiki/v2/spaces/%s/nodes" % space_id,
+            json_body=payload,
+        )
+
+    def wiki_update_node_title(
+        self, space_id: str, node_token: str, title: str
+    ) -> Dict[str, Any]:
+        return self._request(
+            "PUT",
+            "/open-apis/wiki/v2/spaces/%s/nodes/%s" % (space_id, node_token),
+            json_body={"title": title},
+        )
+
+    def wiki_tree(self, space_id: str) -> List[dict]:
+        out: List[dict] = []
+
+        def walk(parent: str) -> None:
+            for node in self.wiki_list_nodes(space_id, parent):
+                out.append(node)
+                if node.get("has_child"):
+                    walk(node["node_token"])
+
+        walk("")
+        return out
+
+    def docx_raw_content(self, document_id: str) -> str:
+        data = self._get("/open-apis/docx/v1/documents/%s/raw_content" % document_id)
+        return data.get("content", "")
+
+    def docx_append_text(self, document_id: str, lines: List[str]) -> int:
+        """追加文本块，返回实际写入块数（空行跳过，单行截断 2000 字符）。"""
+        blocks = [
+            {
+                "block_type": 2,
+                "text": {"elements": [{"text_run": {"content": line[:2000]}}]},
+            }
+            for line in lines
+            if line.strip()
+        ]
+        if not blocks:
+            return 0
+        self._request(
+            "POST",
+            "/open-apis/docx/v1/documents/%s/blocks/%s/children"
+            % (document_id, document_id),
+            json_body={"children": blocks, "index": -1},
+        )
+        return len(blocks)
+
+    def docx_replace_text(self, document_id: str, lines: List[str]) -> None:
+        """整文替换：先批量删除根块下全部子块，再追加新行。"""
+        data = self._get(
+            "/open-apis/docx/v1/documents/%s/blocks/%s/children"
+            % (document_id, document_id),
+            {"page_size": 500},
+        )
+        count = len(data.get("items") or [])
+        if count:
+            self._request(
+                "DELETE",
+                "/open-apis/docx/v1/documents/%s/blocks/%s/children/batch_delete"
+                % (document_id, document_id),
+                json_body={"start_index": 0, "end_index": count},
+            )
+        self.docx_append_text(document_id, lines)
+
