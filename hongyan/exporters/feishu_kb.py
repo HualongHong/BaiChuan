@@ -11,17 +11,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..carriers.base import canonical_hash
+from ..carriers.router_client import FeishuError, RouterClient
 from ..entries import iter_entries, read_entry, rel
-from ..feishu import FeishuClient, FeishuError
 from ..feishu_feedback import _load_state, _save_state
 from ..paths import Layout
 from ..security import redact_sensitive
 
 OFFLINE_PREFIX = "【已下线】"
-
-
-def _node_of(data: dict) -> dict:
-    return data.get("node") or data
 
 
 def _entry_lines(fm: dict, body: str) -> list[str]:
@@ -30,12 +26,14 @@ def _entry_lines(fm: dict, body: str) -> list[str]:
     return redact_sensitive(text).splitlines()
 
 
-def push_one(client: FeishuClient, sid: str, kb: dict, dom_nodes: dict,
+def push_one(client: RouterClient, sid: str, kb: dict, dom_nodes: dict,
              fm: dict, body: str, dry_run: bool) -> str:
     """推送单条条目（created/updated/offline/skipped）；hash 记入 kb 状态。
 
     驱动与批量导出共用此实现，保证单一业务路径。
+    sid 必须经 client 校验与 router 路由空间一致（防陈旧配置写错空间）。
     """
+    sid = client.require_space(sid)
     eid = fm.get("id", "")
     rec = kb.get(eid)
     canonical = canonical_hash({"frontmatter": fm, "body": (body or "").strip()})
@@ -48,10 +46,10 @@ def push_one(client: FeishuClient, sid: str, kb: dict, dom_nodes: dict,
         if not dry_run:
             domain = str(fm.get("domain", ""))
             if domain not in dom_nodes:
-                node = _node_of(client.wiki_create_node(sid, f"【{domain}】"))
+                node = client.wiki_create_node(f"【{domain}】")
                 dom_nodes[domain] = node["node_token"]
             parent = dom_nodes[domain]
-            node = _node_of(client.wiki_create_node(sid, title, parent_node_token=parent))
+            node = client.wiki_create_node(title, parent_node_token=parent)
             document_id = node["obj_token"]
             client.docx_replace_text(document_id, _entry_lines(fm, body))
             kb[eid] = {"node_token": node["node_token"], "document_id": document_id,
@@ -67,19 +65,21 @@ def push_one(client: FeishuClient, sid: str, kb: dict, dom_nodes: dict,
     if not changed:
         return "skipped"
     if not dry_run:
-        client.wiki_update_node_title(sid, rec["node_token"], title)
+        client.wiki_update_node_title(rec["node_token"], title)
         client.docx_replace_text(rec["document_id"], _entry_lines(fm, body))
         rec.update({"updated": fm.get("updated", ""), "lifecycle": fm.get("lifecycle", ""),
                     "hash": canonical})
     return "offline" if offline else "updated"
 
 
-def export_kb(root: str | Path, client: FeishuClient, cfg: dict,
+def export_kb(root: str | Path, client: RouterClient, cfg: dict,
               dry_run: bool = True, state_key: str = "kb") -> dict:
     lay = Layout(root)
-    sid = (cfg.get("feishu") or {}).get("knowledge_space_id", "")
+    # 空间权威来源：router 路由（仓库声明或 resolve_route）；cfg 里的
+    # knowledge_space_id 仅作陈旧配置的交叉校验（require_space 内比对）。
+    sid = client.space_id
     if not sid:
-        raise FeishuError("未配置 feishu.knowledge_space_id（kb-config.yaml），正式库导出已跳过")
+        raise FeishuError("飞书空间未解析：仓库未声明 space_id 且路由未返回 space_id")
     state = _load_state(lay)
     kb: dict = state.setdefault(state_key, {})
     dom_nodes: dict = state.setdefault(f"{state_key}_domains", {})

@@ -13,11 +13,11 @@ from urllib.parse import unquote, urlsplit
 
 from . import config as cfgmod
 from .carriers import engine as carrier_engine
+from .carriers.router_client import RouterClient
 from .exporters.feishu_kb import export_kb
 from .exporters.git import export_git
 from .exporters.ima import export_ima
 from .exporters.obsidian import export_obsidian
-from .feishu import FeishuClient
 from .repositories import load_repositories, parse_repositories
 from .security import redact_sensitive
 
@@ -64,8 +64,7 @@ def _legacy_export(root: Path, cfg: dict, repository: dict, dry_run: bool,
     if repo_type == "feishu":
         target_cfg = dict(cfg)
         target_cfg["feishu"] = dict(cfg.get("feishu") or {})
-        target_cfg["feishu"]["knowledge_space_id"] = repository["space_id"]
-        return export_kb(root, client_factory(), target_cfg, dry_run=dry_run,
+        return export_kb(root, client_factory(repository), target_cfg, dry_run=dry_run,
                          state_key=f"kb_repo_{repository['name']}")
     if repo_type == "ima":
         return export_ima(root, dry_run=dry_run, outbox_override=_ima_outbox(repository))
@@ -100,8 +99,14 @@ def _use_carrier_engine(repository: dict) -> bool:
 
 
 def sync_knowledge(root: str | Path, cfg: dict | None = None, dry_run: bool = True,
-                   repositories: str | list[dict] | None = None, client_factory=FeishuClient) -> dict:
-    """同步所有启用目标；单目标失败不阻断其他目标，也不输出仓库地址。"""
+                   repositories: str | list[dict] | None = None,
+                   client_factory=None) -> dict:
+    """同步所有启用目标；单目标失败不阻断其他目标，也不输出仓库地址。
+
+    client_factory：注入测试替身用的「按仓库」工厂（入参 repository，返回
+    RouterClient 替身）；缺省按仓库构造 RouterClient（经 feishu_router，
+    SPEC v2.2 —— 直连 FeishuClient 已删除）。
+    """
     root = Path(root)
     cfg = cfg or cfgmod.load_config(root)
     repos = parse_repositories(repositories) if repositories is not None else load_repositories()
@@ -118,10 +123,11 @@ def sync_knowledge(root: str | Path, cfg: dict | None = None, dry_run: bool = Tr
             summary["results"].append(record)
             continue
         try:
+            factory = client_factory or (lambda r: RouterClient(r))
             if _use_carrier_engine(repo):
-                record.update(_carrier_record(root, repo, dry_run, client_factory))
+                record.update(_carrier_record(root, repo, dry_run, factory))
             else:
-                result = _legacy_export(root, cfg, repo, dry_run, client_factory)
+                result = _legacy_export(root, cfg, repo, dry_run, factory)
                 record["status"] = "planned" if dry_run else "succeeded"
                 if result.get("conflicts"):
                     record["status"] = "conflict"

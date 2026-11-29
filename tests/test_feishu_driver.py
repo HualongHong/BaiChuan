@@ -1,26 +1,26 @@
-"""feishu 平台驱动测试：注入 FakeFeishu 验证推送语义与 pull 失败关闭。"""
+"""feishu 平台驱动测试：注入 FakeRouterClient 验证推送语义与 pull 失败关闭。"""
 from __future__ import annotations
 
-from conftest import FakeFeishu
+from conftest import FakeRouterClient
 from hongyan.carriers import engine
 from hongyan.entries import read_entry, write_entry
-from hongyan.feishu import FeishuClient
 
 
 def _client_factory(fake):
-    return lambda: FeishuClient(app_id="fake", app_secret="fake", transport=fake)
+    # client_factory 语义：按仓库返回 client（SPEC v2.2）
+    return lambda repository: fake
 
 
 def _feishu_repo(name="fs", carriers=None):
     if carriers is None:
         carriers = {"kb_entry": "push"}
     return {"name": name, "role": "sync", "type": "feishu", "space_id": "space_kb",
-            "url": "", "vault": "", "managed_dir": "HongYan", "enabled": True,
-            "carriers": carriers, "authority": []}
+            "project_id": "proj_kb", "url": "", "vault": "", "managed_dir": "HongYan",
+            "enabled": True, "carriers": carriers, "authority": []}
 
 
 def test_feishu_first_push_then_skip(ws, tmp_path):
-    fake = FakeFeishu()
+    fake = FakeRouterClient(space_id="space_kb")
     repo = _feishu_repo()
     res = engine.sync_repository(ws, repo, dry_run=False, client_factory=_client_factory(fake))
     kb = next(r for r in res["results"] if r["carrier"] == "kb_entry")
@@ -32,7 +32,7 @@ def test_feishu_first_push_then_skip(ws, tmp_path):
 
 
 def test_feishu_local_change_updates_remote(ws, tmp_path):
-    fake = FakeFeishu()
+    fake = FakeRouterClient(space_id="space_kb")
     repo = _feishu_repo()
     engine.sync_repository(ws, repo, dry_run=False, client_factory=_client_factory(fake))
     local_file = ws / "knowledge" / "domain" / "kb_111111111111_条目一.md"
@@ -49,7 +49,7 @@ def test_feishu_local_change_updates_remote(ws, tmp_path):
 
 
 def test_feishu_pull_mode_fails_closed(ws, tmp_path):
-    fake = FakeFeishu()
+    fake = FakeRouterClient(space_id="space_kb")
     repo = _feishu_repo(carriers={"kb_entry": "both"})
     res = engine.sync_repository(ws, repo, dry_run=False, client_factory=_client_factory(fake))
     kb = next(r for r in res["results"] if r["carrier"] == "kb_entry")
@@ -58,7 +58,7 @@ def test_feishu_pull_mode_fails_closed(ws, tmp_path):
 
 
 def test_feishu_dry_run_writes_nothing(ws, tmp_path):
-    fake = FakeFeishu()
+    fake = FakeRouterClient(space_id="space_kb")
     repo = _feishu_repo()
     res = engine.sync_repository(ws, repo, dry_run=True, client_factory=_client_factory(fake))
     kb = next(r for r in res["results"] if r["carrier"] == "kb_entry")

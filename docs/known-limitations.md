@@ -46,3 +46,19 @@
 13. **router 生产部署形态**：当前 router 以开发/联调形态运行；正式接入
     需决定常驻方式（systemd/supervisor/容器）与 access_policy 的真实
     密钥分发流程（每用户一 key，sha256 入库）。
+
+## SPEC v2.2 融合改造相关（2026-11-29）
+
+11. **直连 FeishuClient 已删除**：hongyan 包不再出现 app 凭据；唯一例外是
+    `scripts/feishu_admin.py`（运维引导专用，不进运行时 import，凭据仍走
+    stdin 注入）。飞书 I/O 一律经 feishu_router + `RouterClient`。
+12. **feedback 存储位置迁移**：feedback 文档从独立 feedback 空间迁到项目
+    wiki 空间内 `feedback（鸿雁）` 父节点下（SPEC v2.2 §4.6）；旧空间的
+    历史 feedback 需人工迁移或在飞书侧归档。`feishu.feedback_space_id`
+    配置项降级为遗留提示，不再被读取。
+13. **router 侧需给调用方密钥补 wiki 角色**：access_policy 的
+    read_roles/write_roles 需含 `"wiki"` 虚拟角色，否则 v2.2 的
+    wiki/docx 工具一律 ACCESS_DENIED（默认拒绝）。现有 hy-live-test-key
+    需更新策略后 wiki 链路才可用。
+14. **client_factory 语义变更**：按仓库工厂（入参 repository），零参工厂
+    已废弃；外部集成若注入过该钩子需同步调整。

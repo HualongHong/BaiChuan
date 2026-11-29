@@ -87,10 +87,8 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
         space_id = str(repo.get("space_id", "")).strip()
         vault = str(repo.get("vault", "")).strip()
         managed_dir = str(repo.get("managed_dir", "HongYan")).strip() or "HongYan"
-        if repo_type == "feishu" and not space_id:
-            raise ValueError(f"飞书仓库 {name} 缺少 space_id")
-        if repo_type == "bitable" and not str(repo.get("project_id", "")).strip():
-            raise ValueError(f"bitable 仓库 {name} 缺少 project_id（router 项目标识）")
+        if repo_type in ("feishu", "bitable") and not str(repo.get("project_id", "")).strip():
+            raise ValueError(f"{repo_type} 仓库 {name} 缺少 project_id（router 项目标识）")
         if repo_type == "git" and not url:
             raise ValueError(f"Git 仓库 {name} 缺少 url")
         if repo_type == "ima" and not (repo.get("outbox") or url):
@@ -140,7 +138,16 @@ def load_repositories(environ=None) -> list[dict]:
     raw = env.get("HONGYAN_KB_REPOSITORIES", "").strip()
     if not raw:
         raise ValueError("未配置 HONGYAN_KB_REPOSITORIES 多仓库清单")
-    return parse_repositories(raw)
+    repositories = parse_repositories(raw)
+    # SPEC v2.2：声明飞书仓库即走 router 子集，调用方密钥必须在位
+    # （app 凭据只存在于 router 进程，hongyan 侧不再持有）。
+    if any(r["enabled"] and r["type"] in ("feishu", "bitable") for r in repositories):
+        if not env.get("FEISHU_ROUTER_ACCESS_KEY", "").strip():
+            raise ValueError(
+                "清单含 feishu/bitable 仓库：请配置 FEISHU_ROUTER_ACCESS_KEY"
+                "（router ACL 身份；app 凭据不进入本进程）"
+            )
+    return repositories
 
 
 def registry_configured() -> bool:

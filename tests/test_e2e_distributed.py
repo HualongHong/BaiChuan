@@ -10,10 +10,9 @@ import subprocess
 
 import yaml
 
-from conftest import FakeFeishu
+from conftest import FakeRouterClient
 from hongyan import feedback as fbmod
 from hongyan.carriers import engine
-from hongyan.feishu import FeishuClient
 from hongyan.feishu_queue import consume_router_queue
 from hongyan.node import node_bootstrap
 from hongyan.repositories import parse_repositories
@@ -27,7 +26,7 @@ def _research_repos(remote, hub):
     双向权威载体（含台账），bitable 承载 table_record 双向协同。"""
     return [
         {"name": "feishu-primary", "role": "primary", "type": "feishu",
-         "space_id": "space_kb", "url": "",
+         "space_id": "space_kb", "project_id": "proj_kb", "url": "",
          "carriers": {"kb_entry": "push"}},
         {"name": "github-mirror", "role": "sync", "type": "git", "url": remote,
          "carriers": {"kb_entry": "both", "ledger_state": "both"},
@@ -58,15 +57,15 @@ def test_research_team_config_end_to_end_dry_run(ws, tmp_path):
     assert parsed[0]["carriers"] == {"kb_entry": "push"}  # 飞书为消费通道（文档格式不可逆）
 
     # 1) 载体同步 dry-run：飞书（fake）+ git 镜像 + bitable（fake port）
-    feishu = FakeFeishu()
+    feishu = FakeRouterClient(space_id="space_kb", project_id="proj_kb")
     bitable = FakePort()
     bitable.tables["metric_long"]["r1"] = {"metric": "retention", "value": 0.7}
 
     def factory_for(repository):
         if repository["type"] == "feishu":
-            return lambda: FeishuClient(app_id="fake", app_secret="fake", transport=feishu)
+            return lambda repo: feishu
         if repository["type"] == "bitable":
-            return lambda: bitable
+            return lambda repo: bitable
         return None
 
     for repo in parsed:

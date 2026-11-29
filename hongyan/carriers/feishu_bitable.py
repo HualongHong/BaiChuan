@@ -21,7 +21,7 @@ TABLE_ROLES = ("artifact_registry", "metric_long", "review_table")
 
 
 class RouterPort(Protocol):
-    """同步端口：驱动与队列消费只依赖此接口（测试注入 fake）。"""
+    """同步端口：驱动、队列消费与 RouterClient 只依赖此接口（测试注入 fake）。"""
 
     def resolve_route(self, project_id: str) -> dict: ...
 
@@ -35,6 +35,25 @@ class RouterPort(Protocol):
     def get_pending_messages(self, project_id: str, limit: int = 10) -> list[dict]: ...
 
     def update_message_status(self, project_id: str, message_id: str, status: str) -> dict: ...
+
+    # v2.2：wiki/docx 受控工具（SPEC v2.2 §3）
+    def wiki_list_nodes(self, project_id: str,
+                        parent_node_token: str = "") -> list[dict]: ...
+
+    def wiki_create_node(self, project_id: str, title: str,
+                         parent_node_token: str = "", obj_type: str = "docx") -> dict: ...
+
+    def wiki_update_node_title(self, project_id: str, node_token: str, title: str) -> dict: ...
+
+    def wiki_tree(self, project_id: str) -> list[dict]: ...
+
+    def docx_read(self, project_id: str, document_id: str) -> str: ...
+
+    def docx_append_text(self, project_id: str, document_id: str,
+                         lines: list[str]) -> dict: ...
+
+    def docx_replace_text(self, project_id: str, document_id: str,
+                          lines: list[str]) -> dict: ...
 
 
 class BridgePort:
@@ -113,6 +132,48 @@ class BridgePort:
             lambda c: c.update_message_status([message_id], status)
         ).raise_for_status()
 
+    # -- v2.2：wiki/docx 受控工具（SPEC v2.2 §3）------------------------
+    def wiki_list_nodes(self, project_id: str,
+                        parent_node_token: str = "") -> list[dict]:
+        data = self._call(
+            lambda c: c.wiki_list_nodes(project_id, parent_node_token)
+        ).raise_for_status()
+        return list(data.get("nodes") or [])
+
+    def wiki_create_node(self, project_id: str, title: str,
+                         parent_node_token: str = "", obj_type: str = "docx") -> dict:
+        return self._call(
+            lambda c: c.wiki_create_node(project_id, title, parent_node_token, obj_type)
+        ).raise_for_status()
+
+    def wiki_update_node_title(self, project_id: str, node_token: str,
+                               title: str) -> dict:
+        return self._call(
+            lambda c: c.wiki_update_node_title(project_id, node_token, title)
+        ).raise_for_status()
+
+    def wiki_tree(self, project_id: str) -> list[dict]:
+        data = self._call(
+            lambda c: c.wiki_tree(project_id)).raise_for_status()
+        return list(data.get("nodes") or [])
+
+    def docx_read(self, project_id: str, document_id: str) -> str:
+        data = self._call(
+            lambda c: c.docx_read(project_id, document_id)).raise_for_status()
+        return str(data.get("content") or "")
+
+    def docx_append_text(self, project_id: str, document_id: str,
+                         lines: list[str]) -> dict:
+        return self._call(
+            lambda c: c.docx_append_text(project_id, document_id, lines)
+        ).raise_for_status()
+
+    def docx_replace_text(self, project_id: str, document_id: str,
+                          lines: list[str]) -> dict:
+        return self._call(
+            lambda c: c.docx_replace_text(project_id, document_id, lines)
+        ).raise_for_status()
+
 
 def make_port(repository: dict) -> RouterPort:
     return BridgePort(repository)
@@ -183,7 +244,7 @@ class BitableDriver:
                       client_factory=None) -> dict[str, str]:
         if carrier != "table_record":
             raise ValueError(f"bitable 驱动不支持载体: {carrier}")
-        port = client_factory() if client_factory else self._port_factory(repository)
+        port = client_factory(repository) if client_factory else self._port_factory(repository)
         route = port.resolve_route(self._project(repository))
         tables = (route.get("tables") or {})
         out: dict[str, str] = {}
@@ -201,7 +262,7 @@ class BitableDriver:
         if carrier != "table_record":
             raise ValueError(f"bitable 驱动不支持载体: {carrier}")
         role, record_id = _role_of_key(key)
-        port = client_factory() if client_factory else self._port_factory(repository)
+        port = client_factory(repository) if client_factory else self._port_factory(repository)
         for record in port.list_records(self._project(repository), role):
             if str(record.get("record_id") or "") == record_id:
                 return _canonical_of_record(record)
@@ -241,7 +302,7 @@ class BitableDriver:
         if carrier != "table_record":
             raise ValueError(f"bitable 驱动不支持载体: {carrier}")
         role, record_id = _role_of_key(key)
-        port = client_factory() if client_factory else self._port_factory(repository)
+        port = client_factory(repository) if client_factory else self._port_factory(repository)
         fields = {k: redact_sensitive(str(v)) if isinstance(v, str) else v
                   for k, v in (canonical.get("fields") or {}).items()}
         project = self._project(repository)

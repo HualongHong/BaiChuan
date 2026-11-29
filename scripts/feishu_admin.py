@@ -1,12 +1,10 @@
-"""飞书 OpenAPI 客户端（仅依赖标准库；transport 可注入以便测试）。
+"""运维引导专用的飞书直连客户端（**不属于插件运行时**，SPEC v2.2 §4.7）。
 
-覆盖本套件用到的最小接口集：
-- tenant_access_token 获取
-- wiki 空间节点：列举 / 创建（docx）/ 更新标题
-- docx：raw_content 读取 / 追加文本块
-- 云文档导入（markdown → docx）：upload_all + import_tasks + 轮询
-鉴权：环境变量 FEISHU_APP_ID / FEISHU_APP_SECRET，或可选短期 FEISHU_TENANT_ACCESS_TOKEN。
-注意：个别字段（如导入 point 结构）以真实租户联调为准，见 connectors/README.md。
+hongyan 包、kb-steward、kb-feedback 运行时一律经 feishu_router（见
+hongyan/carriers/router_client.py）；本模块只保留给 scripts/live_*.py 这类
+引导/巡检脚本使用（建测试空间、验 token 等 router 未暴露的管理操作）。
+凭据纪律不变：只来自环境变量或 stdin 注入（scripts/live_inject.py），
+不进任何文件、日志与提交。
 """
 from __future__ import annotations
 

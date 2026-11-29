@@ -18,9 +18,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from hongyan.feishu import FeishuClient
-
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
+from feishu_admin import FeishuClient  # noqa: E402
+
 INJECT = os.path.join(REPO_ROOT, "scripts", "live_inject.py")
 LIVE_CHECK = os.path.join(REPO_ROOT, "scripts", "live_check.py")
 

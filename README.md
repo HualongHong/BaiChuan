@@ -1,6 +1,6 @@
 # 鸿雁（HongYan）知识库治理与反馈技能套件
 
-鸿雁是一套「知识持续生长、治理机制稳定」的**分布式多团队协同知识系统**：Markdown + YAML frontmatter（kb-v1）条目经**载体化同步**流向飞书空间、Git 远端、真实主机（host）与 Obsidian Vault，通过一对 MCP 技能完成 **采集 → 甄别 → 确认 → 分发** 的全流程，并经 feishu_router 桥接多维表格与群消息队列实现多用户进度协同。
+鸿雁是一套「知识持续生长、治理机制稳定」的**分布式多团队协同知识系统**：Markdown + YAML frontmatter（kb-v1）条目经**载体化同步**流向飞书空间、Git 远端、真实主机（host）与 Obsidian Vault，通过一对 MCP 技能完成 **采集 → 甄别 → 确认 → 分发** 的全流程。**飞书是唯一经受控子集的通道**（SPEC v2.2）：当交流主仓库是飞书云平台时，wiki/docx 知识库、feedback、多维表格与群消息队列全部经 `feishu_router` 桥接（hongyan 进程不接触 app 凭据），实现多用户进度协同。
 
 设计原则：**无中心**（不设团队 Hub，权威源是仓库本身，可实例化为飞书/GitHub/主机/Obsidian）、**载体类型动态化**（新平台 = 注册载体 + 驱动 + 声明，引擎核心零平台特判）、**契约驱动**（工具面冻结为 JSON + golden 基线 + 漂移检测）、**失败关闭**、**报告冲突不静默覆盖**、**删除不传播**。当前优先服务研究团队（飞书平台共享数据），机制与具体团队/平台无关，可被任何团队直接复用（三份团队模板见 `config/team*.example.yaml`）。
 
@@ -37,7 +37,7 @@ python3 -m hongyan.validate        # 校验 knowledge/ 与 candidates/ 条目
 
 ```bash
 python3 -m pytest                      # 仓库根目录：鸿雁本体
-cd routers/feishu_router && python3 -m pytest   # 飞书 Router（36 项；需 lark-oapi>=1.7.3）
+cd routers/feishu_router && python3 -m pytest   # 飞书 Router（50 项；需 lark-oapi>=1.7.3）
 cd bridge && python3 -m pytest                  # 契约层（21 项，含 Router 一致性测试）
 ```
 

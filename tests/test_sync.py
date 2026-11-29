@@ -5,33 +5,36 @@ import json
 import subprocess
 
 from hongyan.exporters.git import export_git
-from hongyan.feishu import FeishuClient
 from hongyan.paths import Layout
 from hongyan.sync import sync_knowledge
 
 
-def test_sync_to_multiple_feishu_spaces_with_independent_state(repo, make_entry):
-    from conftest import FakeFeishu
+def test_sync_to_multiple_feishu_projects_with_independent_state(repo, make_entry):
+    from conftest import FakeRouterClient
 
     make_entry(title="多库条目", body="同步正文", eid="kb_000000000101")
     repositories = [
-        {"name": "main", "role": "primary", "type": "feishu", "space_id": "space-main"},
-        {"name": "mirror", "role": "sync", "type": "feishu", "space_id": "space-mirror"},
+        {"name": "main", "role": "primary", "type": "feishu",
+         "space_id": "space-main", "project_id": "proj-main"},
+        {"name": "mirror", "role": "sync", "type": "feishu",
+         "space_id": "space-mirror", "project_id": "proj-mirror"},
     ]
-    fake = FakeFeishu()
+    fakes = {"main": FakeRouterClient(space_id="space-main", project_id="proj-main"),
+             "mirror": FakeRouterClient(space_id="space-mirror", project_id="proj-mirror")}
 
-    def client_factory():
-        return FeishuClient(app_id="fake", app_secret="fake", transport=fake)
+    def client_factory(repository):
+        return fakes[repository["name"]]
 
     dry = sync_knowledge(repo, repositories=repositories, client_factory=client_factory)
-    assert dry["ok"] and not fake.nodes
+    assert dry["ok"] and not fakes["main"].nodes and not fakes["mirror"].nodes
 
     result = sync_knowledge(repo, dry_run=False, repositories=repositories,
                             client_factory=client_factory)
     assert result["failed"] == 0
-    for space_id in ("space-main", "space-mirror"):
-        assert any(node["space_id"] == space_id and node["title"] == "多库条目"
-                   for node in fake.nodes.values())
+    for name in ("main", "mirror"):
+        assert any(node["title"] == "多库条目"
+                   for node in fakes[name].nodes.values())
+        assert fakes[name].require_space() == repositories[0 if name == "main" else 1]["space_id"]
     state = json.loads(Layout(repo).sync_state.read_text(encoding="utf-8"))
     assert "kb_repo_main" in state and "kb_repo_mirror" in state
 
@@ -85,11 +88,12 @@ def test_git_sync_mirrors_only_knowledge(repo, make_entry, tmp_path):
 def test_one_target_failure_does_not_block_other_targets(repo, make_entry):
     make_entry(title="容错", body="正文", eid="kb_000000000104")
     repositories = [
-        {"name": "main", "role": "primary", "type": "feishu", "space_id": "space-main"},
+        {"name": "main", "role": "primary", "type": "feishu",
+         "space_id": "space-main", "project_id": "proj-main"},
         {"name": "mirror", "role": "sync", "type": "ima", "outbox": "outbox/mirror"},
     ]
 
-    def failing_client():
+    def failing_client(repository):
         raise RuntimeError("token=must-not-leak")
 
     result = sync_knowledge(repo, dry_run=False, repositories=repositories,

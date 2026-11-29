@@ -16,9 +16,10 @@ from mcp.server.fastmcp import FastMCP
 import hongyan.config as cfgmod
 import hongyan.feedback as fbmod
 import hongyan.ledger as ledger
-from hongyan.feishu import FeishuClient, FeishuError
+from hongyan.carriers.router_client import FeishuError, default_client
 from hongyan.feishu_feedback import push_feedback
 from hongyan.paths import find_root
+from hongyan.repositories import registry_configured
 from hongyan.schema import ISSUE_TYPES, USAGE_EVENTS
 from hongyan.security import redact_sensitive
 
@@ -80,11 +81,11 @@ def submit_feedback(
 
     sync_note = "未配置飞书，仅本地暂存"
     cfg = cfgmod.load_config(ROOT)
-    if cfg.get("feishu", {}).get("feedback_space_id"):
+    if registry_configured():
         try:
-            client = FeishuClient()
+            client = default_client()
             push_feedback(ROOT, client, cfg, dry_run=False)
-            sync_note = "已推送飞书 feedback 专用文件夹"
+            sync_note = "已推送飞书 feedback 区（项目 wiki 空间 feedback 子树）"
         except Exception as e:  # 推送失败不阻断提交
             fbmod.mark(path, sync_status="failed")
             sync_note = f"推送失败（已标记 failed，可经 kb_export 补推）: {redact_sensitive(str(e))}"

@@ -26,11 +26,11 @@ import hongyan.sync as syncer
 from hongyan import feedback as fbmod
 from hongyan.entries import bump_updated, iter_entries, read_entry, rel, write_entry
 from hongyan.exporters import feishu_kb, ima as ima_exporter, obsidian as obsidian_exporter
-from hongyan.feishu import FeishuClient, FeishuError
+from hongyan.carriers.router_client import FeishuError, RouterClient, default_client
 from hongyan.feishu_feedback import pull_feedback, push_feedback
 from hongyan.importers.obsidian import import_obsidian
 from hongyan.paths import Layout, find_root
-from hongyan.repositories import registry_configured
+from hongyan.repositories import load_repositories, registry_configured
 from hongyan.scanners import conflicts, duplicates, stale
 from hongyan.security import redact_sensitive
 
@@ -56,6 +56,11 @@ mcp = FastMCP("kb-steward", instructions=INSTRUCTIONS)
 
 SCOPES = ("full", "triage", "duplicates", "conflicts", "stale", "candidates")
 AUTO_TAG_SCOPES = {"full", "triage", "duplicates", "stale"}
+
+
+def _feishu_client() -> RouterClient:
+    """按仓库清单解析默认飞书客户端（SPEC v2.2：经 router，无直连）。"""
+    return default_client()
 
 
 def _now() -> str:
@@ -109,14 +114,10 @@ def steward_run(scope: str = "full", dry_run: bool = True) -> str:
         tag = gitutil.ensure_tag(LAY.runtime, cfg["pre_merge_tag_prefix"])
 
     if scope in ("full", "triage"):
-        sid = (cfg.get("feishu") or {}).get("feedback_space_id", "")
-        if sid:
-            try:
-                results["pull"] = pull_feedback(ROOT, FeishuClient(), cfg, dry_run=dry_run)
-            except Exception as e:
-                results["pull"] = {"error": redact_sensitive(str(e))}
-        else:
-            results["pull"] = {"skipped": "未配置 feishu.feedback_space_id"}
+        try:
+            results["pull"] = pull_feedback(ROOT, _feishu_client(), cfg, dry_run=dry_run)
+        except Exception as e:
+            results["pull"] = {"skipped": redact_sensitive(str(e))}
         results["triage"] = triage.run_triage(ROOT, dry_run=dry_run)
     if scope in ("full", "duplicates"):
         results["duplicates"] = duplicates.run(ROOT, dry_run=dry_run)
@@ -403,16 +404,16 @@ def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True
     def do_feedback() -> None:
         try:
             if direction == "pull":
-                r = pull_feedback(ROOT, FeishuClient(), cfg, dry_run=dry_run)
+                r = pull_feedback(ROOT, _feishu_client(), cfg, dry_run=dry_run)
             else:
-                r = push_feedback(ROOT, FeishuClient(), cfg, dry_run=dry_run)
+                r = push_feedback(ROOT, _feishu_client(), cfg, dry_run=dry_run)
             out.append(f"[feishu-feedback:{direction}] {json.dumps(r, ensure_ascii=False, default=str)[:1200]}")
         except Exception as e:
             out.append(f"[feishu-feedback] 跳过/失败: {redact_sensitive(str(e))}")
 
     def do_feishu_kb() -> None:
         try:
-            r = feishu_kb.export_kb(ROOT, FeishuClient(), cfg, dry_run=dry_run)
+            r = feishu_kb.export_kb(ROOT, _feishu_client(), cfg, dry_run=dry_run)
             out.append(f"[feishu] {json.dumps(r, ensure_ascii=False)[:1200]}")
         except Exception as e:
             out.append(f"[feishu] 跳过/失败: {redact_sensitive(str(e))}")

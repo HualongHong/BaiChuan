@@ -63,5 +63,6 @@ def test_environment_examples_have_valid_multi_repository_registry():
         if relative.startswith("config/"):
             parse_repositories(repositories)
             assert values["HONGYAN_MODEL_API_KEY"].endswith("not-valid")
-            assert values["FEISHU_APP_SECRET"].endswith("not-valid")
+            # SPEC v2.2：app 凭据已退出插件侧，开发样例只放 router 调用方密钥
+            assert values["FEISHU_ROUTER_ACCESS_KEY"].endswith("not-valid")
             assert all(".invalid" in repo["url"] for repo in repositories)

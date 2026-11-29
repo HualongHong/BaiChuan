@@ -1,4 +1,4 @@
-"""导出器：ima outbox / feishu_kb（fake transport）。"""
+"""导出器：ima outbox / feishu_kb（FakeRouterClient，SPEC v2.2）。"""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,6 @@ from hongyan.config import load_config
 from hongyan.entries import read_entry, write_entry
 from hongyan.exporters.feishu_kb import OFFLINE_PREFIX, export_kb
 from hongyan.exporters.ima import export_ima
-from hongyan.feishu import FeishuClient
 from hongyan.paths import Layout
 
 
@@ -38,10 +37,10 @@ def _cfg_kb(repo, sid="space_kb"):
 
 
 def test_feishu_kb_create_update_offline(repo, make_entry):
-    from conftest import FakeFeishu
+    from conftest import FakeRouterClient
 
-    fake = FakeFeishu()
-    client = FeishuClient(app_id="fake", app_secret="fake", transport=fake)
+    fake = FakeRouterClient()
+    client = fake
     cfg = _cfg_kb(repo)
     p = make_entry(title="导出条目", body="正文 v1", eid="kb_0000000000f1")
 
@@ -72,25 +71,24 @@ def test_feishu_kb_create_update_offline(repo, make_entry):
 
 
 def test_feishu_kb_skips_without_plan(repo, make_entry):
-    from conftest import FakeFeishu
+    from conftest import FakeRouterClient
 
-    fake = FakeFeishu()
+    fake = FakeRouterClient()
     cfg = _cfg_kb(repo)
     make_entry(title="一次性", body="x", eid="kb_0000000000f2")
-    export_kb(repo, FeishuClient(app_id="fake", app_secret="fake", transport=fake), cfg, dry_run=False)
+    export_kb(repo, fake, cfg, dry_run=False)
     before = len(fake.nodes)
-    plan = export_kb(repo, FeishuClient(app_id="fake", app_secret="fake", transport=fake), cfg, dry_run=False)
+    plan = export_kb(repo, fake, cfg, dry_run=False)
     assert plan["skipped"] == ["kb_0000000000f2"]
     assert len(fake.nodes) == before
 
 
 def test_exports_redact_sensitive_content(repo, make_entry):
-    from conftest import FakeFeishu
+    from conftest import FakeRouterClient
 
     make_entry(title="脱敏条目", body="api_key=entry-secret", eid="kb_0000000000f3")
-    fake = FakeFeishu()
-    export_kb(repo, FeishuClient(app_id="fake", app_secret="fake", transport=fake),
-              _cfg_kb(repo), dry_run=False)
+    fake = FakeRouterClient()
+    export_kb(repo, fake, _cfg_kb(repo), dry_run=False)
     export_ima(repo, dry_run=False)
 
     feishu_content = "\n".join("\n".join(lines) for lines in fake.docs.values())

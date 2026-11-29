@@ -1,0 +1,142 @@
+"""RouterClient 与 feishu_feedback 的 v2.2 语义（FakeRouterClient 替身）。
+
+覆盖：feedback 推拉（项目 wiki 空间 feedback 子树）、防循环、脱敏、
+RouterClient 的空间一致性校验与 project_id 必填（SPEC v2.2 §4）。
+"""
+from __future__ import annotations
+
+import pytest
+
+from conftest import FakeRouterClient
+from hongyan import feedback as fbmod
+from hongyan.carriers.router_client import FeishuError, RouterClient
+from hongyan.feishu_feedback import (
+    FEEDBACK_PARENT_TITLE,
+    pull_feedback,
+    push_feedback,
+)
+
+
+def _with_feedback_parent(fake: FakeRouterClient) -> str:
+    """在假空间根级建 feedback 父节点（push 的既有行为），返回其 token。"""
+    return fake.wiki_create_node(FEEDBACK_PARENT_TITLE)["node_token"]
+
+
+def test_push_pending_and_idempotent(repo, make_feedback):
+    make_feedback(scenario="第一条反馈")
+    make_feedback(scenario="第二条反馈")
+    fake = FakeRouterClient()
+    cfg = {}
+
+    dry = push_feedback(repo, fake, cfg, dry_run=True)
+    assert len(dry["would_push"]) == 2
+    assert fake.nodes == {}  # dry-run 不建父节点
+
+    s = push_feedback(repo, fake, cfg, dry_run=False)
+    assert len(s["pushed"]) == 2 and not s["failed"]
+    assert s["space_id"] == fake.space_id
+    statuses = {r.get("sync_status") for _, r in fbmod.iter_feedback(repo)}
+    assert statuses == {"pushed"}
+    # 结构：feedback 父节点 + 两个反馈文档 + 索引
+    parent = fake.wiki_list_nodes("")
+    assert len(parent) == 1 and parent[0]["title"] == FEEDBACK_PARENT_TITLE
+    children = fake.wiki_list_nodes(parent[0]["node_token"])
+    assert len(children) == 3
+    assert sum(1 for n in children if n["title"].startswith("反馈索引")) == 1
+
+    again = push_feedback(repo, fake, cfg, dry_run=False)
+    assert again["pushed"] == [] and again["would_push"] == []
+
+
+def test_pull_external_and_loop_prevention(repo):
+    fake = FakeRouterClient()
+    parent = _with_feedback_parent(fake)
+    fake.add_external_doc(parent, "外部成员反馈", "知识库里没有覆盖如何配置代理的问题")
+    cfg = {}
+
+    dry = pull_feedback(repo, fake, cfg, dry_run=True)
+    assert dry["would_pull"] == 1
+    assert fbmod.iter_feedback(repo) == []
+
+    s = pull_feedback(repo, fake, cfg, dry_run=False)
+    assert len(s["pulled"]) == 1
+    recs = fbmod.iter_feedback(repo)
+    assert len(recs) == 1
+    rec = recs[0][1]
+    assert rec["source_agent"] == "feishu-external"
+    assert rec["issue_type"] == "missing"  # 命中“没有”关键词
+    assert rec["sync_status"] == "pulled"
+
+    again = pull_feedback(repo, fake, cfg, dry_run=False)
+    assert again["pulled"] == [] and again["would_pull"] == 0
+
+
+def test_pull_skipped_when_parent_missing(repo):
+    fake = FakeRouterClient()  # 无 feedback 父节点
+    s = pull_feedback(repo, fake, {}, dry_run=False)
+    assert s["pulled"] == []
+    assert "skipped" in s
+
+
+def test_pulled_never_repushed(repo):
+    fake = FakeRouterClient()
+    parent = _with_feedback_parent(fake)
+    fake.add_external_doc(parent, "外部反馈", "缺少某个知识点")
+    pull_feedback(repo, fake, {}, dry_run=False)
+    s = push_feedback(repo, fake, {}, dry_run=False)
+    assert s["would_push"] == []
+
+
+def test_push_redacts_sensitive_feedback(repo, make_feedback):
+    make_feedback(scenario="包含 token=scenario-secret 的反馈",
+                  raw_context="api_key=context-secret")
+    fake = FakeRouterClient()
+    push_feedback(repo, fake, {}, dry_run=False)
+
+    sent = "\n".join("\n".join(lines) for lines in fake.docs.values())
+    assert "scenario-secret" not in sent
+    assert "context-secret" not in sent
+    assert "[REDACTED]" in sent
+
+
+# ----------------------------------------------------------------------
+# RouterClient 单元语义
+# ----------------------------------------------------------------------
+
+def test_router_client_requires_project_id():
+    with pytest.raises(FeishuError):
+        RouterClient({"name": "fs", "type": "feishu", "space_id": "sp1"})
+
+
+def test_router_client_space_mismatch_rejected():
+    class _Port:
+        def resolve_route(self, project_id):
+            return {"space_id": "sp_route"}
+
+    client = RouterClient({"name": "fs", "project_id": "p1"},
+                          port=_Port())
+    assert client.space_id == "sp_route"  # 仓库未声明 → 走路由
+    with pytest.raises(FeishuError):
+        client.require_space("sp_other")
+
+
+def test_router_client_delegates_wiki_ops():
+    calls: list[tuple] = []
+
+    class _Port:
+        def wiki_create_node(self, project_id, title, parent_node_token="", obj_type="docx"):
+            calls.append(("create", project_id, title, parent_node_token))
+            return {"node": {"node_token": "nd1", "obj_token": "doc1"}}
+
+        def docx_append_text(self, project_id, document_id, lines):
+            calls.append(("append", document_id, tuple(lines)))
+
+        def docx_read(self, project_id, document_id):
+            return "内容"
+
+    client = RouterClient({"name": "fs", "project_id": "p1"}, port=_Port())
+    node = client.wiki_create_node("标题", parent_node_token="nd0")
+    assert node["node_token"] == "nd1"
+    client.docx_append_text("doc1", ["a"])
+    assert client.docx_read("doc1") == "内容"
+    assert calls == [("create", "p1", "标题", "nd0"), ("append", "doc1", ("a",))]

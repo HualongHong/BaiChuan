@@ -192,7 +192,8 @@ http 传输模式另设 `FEISHU_ROUTER_ENDPOINT`，不填则 stdio 拉起。
 - `live_setup_test_space.py --space-id spc_example_space_id` 输出
   `TEST-SPACE-OK`：应用身份可列节点、可建标记节点（幂等）；
 - 实机确认该租户 `wiki create node` 必须显式 `node_type: "origin"`，
-  隐式缺省报 `99992402`（已固化进 `hongyan/feishu.py` 与单测）。
+  隐式缺省报 `99992402`（已固化进 router v2.2 的 `rest.wiki_create_node`
+  与 `scripts/feishu_admin.py`，均有单测）。
 
 ## 验证记录（2026-11-26，合成凭据）
 

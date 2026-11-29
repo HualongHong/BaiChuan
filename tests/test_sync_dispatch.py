@@ -4,8 +4,7 @@ from __future__ import annotations
 import json
 import subprocess
 
-from conftest import FakeFeishu
-from hongyan.feishu import FeishuClient
+from conftest import FakeRouterClient
 from hongyan.repositories import parse_repositories
 from hongyan.sync import sync_knowledge
 
@@ -83,14 +82,14 @@ def test_host_repo_always_engine_even_without_explicit_carriers(ws, tmp_path):
 
 
 def test_legacy_feishu_repo_still_exports(ws, tmp_path):
-    fake = FakeFeishu()
+    fake = FakeRouterClient(space_id="space_kb")
     repos = [
         {"name": "p", "role": "primary", "type": "git", "url": str(_legacy_git(tmp_path / "p"))},
-        {"name": "s", "role": "sync", "type": "feishu", "space_id": "space_kb", "url": ""},
+        {"name": "s", "role": "sync", "type": "feishu", "space_id": "space_kb",
+         "project_id": "proj_kb", "url": ""},
     ]
     res = sync_knowledge(ws, repositories=repos, dry_run=False,
-                         client_factory=lambda: FeishuClient(
-                             app_id="fake", app_secret="fake", transport=fake))
+                         client_factory=lambda repository: fake)
     by_name = {r["name"]: r for r in res["results"]}
     assert by_name["s"]["status"] == "succeeded"
     assert by_name["s"]["result"]["created"] == ["kb_111111111111"]

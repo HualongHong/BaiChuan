@@ -213,3 +213,73 @@ class FakeFeishu:
 
 def load_json(p: Path) -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
+
+
+class FakeRouterClient:
+    """RouterClient 的内存替身：模拟项目 wiki 空间的节点/文档状态。
+
+    与 FakeFeishu 不同，本替身直接实现 hongyan/carriers/router_client.py
+    的 RouterClient 鸭子接口（project 维度，无 transport 层）。
+    """
+
+    def __init__(self, space_id: str = "space_test", project_id: str = "proj_test"):
+        self._space_id = space_id
+        self._project_id = project_id
+        self.nodes: dict[str, dict] = {}      # node_token -> node
+        self.docs: dict[str, list[str]] = {}  # document_id -> 行
+        self.created_titles: list[str] = []
+        self._n = 0
+
+    @property
+    def project_id(self) -> str:
+        return self._project_id
+
+    @property
+    def space_id(self) -> str:
+        return self._space_id
+
+    def require_space(self, sid: str = "") -> str:
+        sid = (sid or "").strip()
+        if sid and sid != self._space_id:
+            from hongyan.carriers.router_client import FeishuError
+            raise FeishuError("space 不一致")
+        return self._space_id
+
+    def wiki_create_node(self, title: str, parent_node_token: str = "",
+                         obj_type: str = "docx") -> dict:
+        self._n += 1
+        node_token, obj_token = f"node{self._n:04d}", f"doc{self._n:04d}"
+        self.nodes[node_token] = {
+            "node_token": node_token, "obj_token": obj_token, "title": title,
+            "obj_type": obj_type, "parent_node_token": parent_node_token,
+            "has_child": False,
+        }
+        self.created_titles.append(title)
+        return dict(self.nodes[node_token])
+
+    def wiki_list_nodes(self, parent_node_token: str = "") -> list[dict]:
+        return [dict(n) for n in self.nodes.values()
+                if n["parent_node_token"] == parent_node_token]
+
+    def wiki_tree(self) -> list[dict]:
+        return [dict(n) for n in self.nodes.values()]
+
+    def wiki_update_node_title(self, node_token: str, title: str) -> dict:
+        self.nodes[node_token]["title"] = title
+        return dict(self.nodes[node_token])
+
+    def docx_read(self, document_id: str) -> str:
+        return "\n".join(self.docs.get(document_id, []))
+
+    def docx_append_text(self, document_id: str, lines: list[str]) -> None:
+        self.docs.setdefault(document_id, []).extend(lines)
+
+    def docx_replace_text(self, document_id: str, lines: list[str]) -> None:
+        self.docs[document_id] = list(lines)
+
+    # ---- 测试辅助 ----
+    def add_external_doc(self, parent_node_token: str, title: str, content: str) -> dict:
+        """在指定父节点下放入一篇「外部」文档（pull 场景）。"""
+        node = self.wiki_create_node(title, parent_node_token=parent_node_token)
+        self.docs[node["obj_token"]] = content.splitlines()
+        return node

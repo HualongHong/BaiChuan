@@ -65,7 +65,7 @@ def test_bitable_pull_mirrors_remote_tables(ws, tmp_path):
     port.tables["artifact_registry"]["r9"] = {"name": "报告A"}
     repo = _bitable_repo()
     res = engine.sync_repository(ws, repo, dry_run=False,
-                                 client_factory=lambda: port)
+                                 client_factory=lambda repository: port)
     rec = next(r for r in res["results"] if r["carrier"] == "table_record")
     assert rec["status"] == "ok" and len(rec["pulled"]) == 2
     mirror = ws / ".steward" / "router-sync" / "bt"
@@ -74,7 +74,7 @@ def test_bitable_pull_mirrors_remote_tables(ws, tmp_path):
     assert rows[0]["record_id"] == "r1" and rows[0]["fields"]["value"] == 0.7
     # 二次同步 skip
     res2 = engine.sync_repository(ws, repo, dry_run=False,
-                                  client_factory=lambda: port)
+                                  client_factory=lambda repository: port)
     rec2 = next(r for r in res2["results"] if r["carrier"] == "table_record")
     assert rec2["skipped"] == 2
 
@@ -84,14 +84,14 @@ def test_bitable_push_appends_local_new_records(ws, tmp_path):
     repo = _bitable_repo()
     # 预置一条远端记录建立镜像，再本地加一条新记录
     port.tables["metric_long"]["r1"] = {"metric": "m1"}
-    engine.sync_repository(ws, repo, dry_run=False, client_factory=lambda: port)
+    engine.sync_repository(ws, repo, dry_run=False, client_factory=lambda repository: port)
     mirror = ws / ".steward" / "router-sync" / "bt" / "metric_long.jsonl"
     lines = mirror.read_text(encoding="utf-8").splitlines()
     lines.append(json.dumps({"record_id": "local-1", "fields": {"metric": "m2"}},
                             ensure_ascii=False))
     mirror.write_text("\n".join(lines) + "\n", encoding="utf-8")
     res = engine.sync_repository(ws, repo, dry_run=False,
-                                 client_factory=lambda: port)
+                                 client_factory=lambda repository: port)
     rec = next(r for r in res["results"] if r["carrier"] == "table_record")
     assert "metric_long/local-1" in rec["pushed"]
     assert any(f["metric"] == "m2"
@@ -102,10 +102,10 @@ def test_bitable_remote_update_pulls_back(ws, tmp_path):
     port = FakePort()
     port.tables["metric_long"]["r1"] = {"metric": "m1", "v": 1}
     repo = _bitable_repo()
-    engine.sync_repository(ws, repo, dry_run=False, client_factory=lambda: port)
+    engine.sync_repository(ws, repo, dry_run=False, client_factory=lambda repository: port)
     port.tables["metric_long"]["r1"] = {"metric": "m1", "v": 2}
     res = engine.sync_repository(ws, repo, dry_run=False,
-                                 client_factory=lambda: port)
+                                 client_factory=lambda repository: port)
     rec = next(r for r in res["results"] if r["carrier"] == "table_record")
     assert rec["pulled"] == ["metric_long/r1"]
     rows = [json.loads(l) for l in (ws / ".steward" / "router-sync" / "bt"
@@ -117,7 +117,7 @@ def test_bitable_dual_change_conflict(ws, tmp_path):
     port = FakePort()
     port.tables["metric_long"]["r1"] = {"metric": "m1", "v": 1}
     repo = _bitable_repo()
-    engine.sync_repository(ws, repo, dry_run=False, client_factory=lambda: port)
+    engine.sync_repository(ws, repo, dry_run=False, client_factory=lambda repository: port)
     port.tables["metric_long"]["r1"] = {"metric": "m1", "v": 2}
     mirror = ws / ".steward" / "router-sync" / "bt" / "metric_long.jsonl"
     rows = [json.loads(l) for l in mirror.read_text(encoding="utf-8").splitlines()]
@@ -125,7 +125,7 @@ def test_bitable_dual_change_conflict(ws, tmp_path):
     mirror.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n",
                       encoding="utf-8")
     res = engine.sync_repository(ws, repo, dry_run=False,
-                                 client_factory=lambda: port)
+                                 client_factory=lambda repository: port)
     rec = next(r for r in res["results"] if r["carrier"] == "table_record")
     assert rec["status"] == "conflict" and rec["conflicts"] == ["metric_long/r1"]
     assert port.tables["metric_long"]["r1"]["v"] == 2  # 远端未被覆盖

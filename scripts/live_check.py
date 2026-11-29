@@ -22,7 +22,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from hongyan.feishu import FeishuClient, FeishuError  # noqa: E402
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+from feishu_admin import FeishuClient, FeishuError  # noqa: E402
 
 
 def _space_id(arg: str) -> str:
