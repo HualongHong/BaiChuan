@@ -1,0 +1,100 @@
+{
+  "version": "v2.2",
+  "tools": [
+    {
+      "name": "wiki_list_nodes",
+      "description": "列出项目 wiki 空间的子节点。space_id 由服务端从注册表解析，调用方不得传入。返回 node_token / obj_token / obj_type / title / has_child 等 L1 协作层标识；需要 wiki:read 能力，越权返回 ACCESS_DENIED。",
+      "inputSchema": {
+        "type": "object",
+        "title": "wiki_list_nodesArguments",
+        "properties": {
+          "project_id": {"title": "Project Id", "type": "string"},
+          "parent_node_token": {"title": "Parent Node Token", "type": "string", "default": ""}
+        },
+        "required": ["project_id"]
+      }
+    },
+    {
+      "name": "wiki_create_node",
+      "description": "在项目 wiki 空间创建实体节点（默认 docx，node_type=origin）。title 必填；parent_node_token 可选。返回创建后的节点记录。需要 wiki:write 能力；写操作落审计（只记元数据）。",
+      "inputSchema": {
+        "type": "object",
+        "title": "wiki_create_nodeArguments",
+        "properties": {
+          "project_id": {"title": "Project Id", "type": "string"},
+          "title": {"title": "Title", "type": "string"},
+          "parent_node_token": {"title": "Parent Node Token", "type": "string", "default": ""},
+          "obj_type": {"title": "Obj Type", "type": "string", "default": "docx"}
+        },
+        "required": ["project_id", "title"]
+      }
+    },
+    {
+      "name": "wiki_update_node_title",
+      "description": "更新项目 wiki 空间内节点的标题。需要 wiki:write 能力；写操作落审计。",
+      "inputSchema": {
+        "type": "object",
+        "title": "wiki_update_node_titleArguments",
+        "properties": {
+          "project_id": {"title": "Project Id", "type": "string"},
+          "node_token": {"title": "Node Token", "type": "string"},
+          "title": {"title": "Title", "type": "string"}
+        },
+        "required": ["project_id", "node_token", "title"]
+      }
+    },
+    {
+      "name": "wiki_tree",
+      "description": "递归列出项目 wiki 空间全部节点（服务端 walk，扁平返回）。feedback 拉取等全量扫描场景用。需要 wiki:read 能力。",
+      "inputSchema": {
+        "type": "object",
+        "title": "wiki_treeArguments",
+        "properties": {
+          "project_id": {"title": "Project Id", "type": "string"}
+        },
+        "required": ["project_id"]
+      }
+    },
+    {
+      "name": "docx_read",
+      "description": "读取项目 wiki 空间内 docx 文档的纯文本内容。需要 wiki:read 能力；返回 {\"content\": ...}。",
+      "inputSchema": {
+        "type": "object",
+        "title": "docx_readArguments",
+        "properties": {
+          "project_id": {"title": "Project Id", "type": "string"},
+          "document_id": {"title": "Document Id", "type": "string"}
+        },
+        "required": ["project_id", "document_id"]
+      }
+    },
+    {
+      "name": "docx_append_text",
+      "description": "向项目 wiki 空间内 docx 文档追加文本块（空行跳过，单行截断 2000 字符，单次 ≤500 行）。正文内容 router 不过滤，脱敏是调用方职责。需要 wiki:write 能力；写操作落审计。",
+      "inputSchema": {
+        "type": "object",
+        "title": "docx_append_textArguments",
+        "properties": {
+          "project_id": {"title": "Project Id", "type": "string"},
+          "document_id": {"title": "Document Id", "type": "string"},
+          "lines": {"title": "Lines", "type": "array", "items": {"type": "string"}}
+        },
+        "required": ["project_id", "document_id", "lines"]
+      }
+    },
+    {
+      "name": "docx_replace_text",
+      "description": "整文替换项目 wiki 空间内 docx 文档：先批量删除根块下全部子块再追加新行。单次 ≤500 行，单行截断 2000 字符。需要 wiki:write 能力；写操作落审计。",
+      "inputSchema": {
+        "type": "object",
+        "title": "docx_replace_textArguments",
+        "properties": {
+          "project_id": {"title": "Project Id", "type": "string"},
+          "document_id": {"title": "Document Id", "type": "string"},
+          "lines": {"title": "Lines", "type": "array", "items": {"type": "string"}}
+        },
+        "required": ["project_id", "document_id", "lines"]
+      }
+    }
+  ]
+}

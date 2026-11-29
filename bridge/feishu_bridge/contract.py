@@ -12,9 +12,9 @@ from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
 from .errors import ContractViolation
 
-CONTRACT_VERSION = "v2.1"
+CONTRACT_VERSION = "v2.2"
 
-#: 契约里约定的 9 个工具名
+#: 契约里约定的 16 个工具名（v2.1 九个 + v2.2 wiki/docx 七个）
 TOOL_NAMES: Tuple[str, ...] = (
     "resolve_route",
     "get_pending_messages",
@@ -25,6 +25,14 @@ TOOL_NAMES: Tuple[str, ...] = (
     "list_records",
     "append_record",
     "update_record",
+    # v2.2：wiki/docx 受控工具（SPEC v2.2 §3）
+    "wiki_list_nodes",
+    "wiki_create_node",
+    "wiki_update_node_title",
+    "wiki_tree",
+    "docx_read",
+    "docx_append_text",
+    "docx_replace_text",
 )
 
 
@@ -44,8 +52,16 @@ def _load(name: str) -> Dict[str, Any]:
 
 
 def load_tools() -> Dict[str, Any]:
-    """9 个工具的完整契约（名称 / 描述 / 入参 JSON Schema）。"""
-    return _load("tools.v2.1.json")
+    """16 个工具的完整契约（名称 / 描述 / 入参 JSON Schema），v2.1 + v2.2 合并。
+
+    合并视图声明当前契约版本；tools.v2.1.json 等分文件保留其原始版本戳
+    （冻结件不动，版本历史可考）。
+    """
+    merged: Dict[str, Any] = {"contract_version": CONTRACT_VERSION, "tools": []}
+    for name in ("tools.v2.1.json", "tools.v2.2.json"):
+        data = _load(name)
+        merged["tools"].extend(data.get("tools") or [])
+    return merged
 
 
 def tool_names() -> Tuple[str, ...]:

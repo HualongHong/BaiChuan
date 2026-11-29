@@ -85,7 +85,32 @@ def test_nine_semantic_methods_map_to_contract_tools():
         "append_record",
         "update_record",
     ]
-    assert client.tool_names() == tuple(names)
+    # v2.1 的九个语义方法仍一一映射契约工具（全集已扩到 16 个）
+    assert set(names) < set(client.tool_names())
+
+
+def test_wiki_semantic_methods_map_to_contract_tools():
+    """v2.2：七个 wiki/docx 方法映射契约工具（SPEC v2.2 §5）。"""
+    session = FakeSession({"ok": True})
+    client = McpRouterClient(session)
+    _run(client.wiki_list_nodes("p"))
+    _run(client.wiki_create_node("p", "标题"))
+    _run(client.wiki_update_node_title("p", "nd_1", "新标题"))
+    _run(client.wiki_tree("p"))
+    _run(client.docx_read("p", "doc_1"))
+    _run(client.docx_append_text("p", "doc_1", ["a"]))
+    _run(client.docx_replace_text("p", "doc_1", ["b"]))
+    names = [name for name, _ in session.calls]
+    assert names == [
+        "wiki_list_nodes",
+        "wiki_create_node",
+        "wiki_update_node_title",
+        "wiki_tree",
+        "docx_read",
+        "docx_append_text",
+        "docx_replace_text",
+    ]
+    assert set(names) < set(client.tool_names())
 
 
 def test_error_envelope_raise_for_status():

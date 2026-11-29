@@ -174,6 +174,72 @@ class McpRouterClient:
             },
         )
 
+    # -- v2.2：wiki/docx 受控工具（SPEC v2.2 §3）------------------------
+    async def wiki_list_nodes(
+        self, project_id: str, parent_node_token: str = ""
+    ) -> Envelope:
+        return await self.call(
+            "wiki_list_nodes",
+            {"project_id": project_id, "parent_node_token": parent_node_token},
+        )
+
+    async def wiki_create_node(
+        self,
+        project_id: str,
+        title: str,
+        parent_node_token: str = "",
+        obj_type: str = "docx",
+    ) -> Envelope:
+        return await self.call(
+            "wiki_create_node",
+            {
+                "project_id": project_id,
+                "title": title,
+                "parent_node_token": parent_node_token,
+                "obj_type": obj_type,
+            },
+        )
+
+    async def wiki_update_node_title(
+        self, project_id: str, node_token: str, title: str
+    ) -> Envelope:
+        return await self.call(
+            "wiki_update_node_title",
+            {"project_id": project_id, "node_token": node_token, "title": title},
+        )
+
+    async def wiki_tree(self, project_id: str) -> Envelope:
+        return await self.call("wiki_tree", {"project_id": project_id})
+
+    async def docx_read(self, project_id: str, document_id: str) -> Envelope:
+        return await self.call(
+            "docx_read", {"project_id": project_id, "document_id": document_id}
+        )
+
+    async def docx_append_text(
+        self, project_id: str, document_id: str, lines: Sequence[str]
+    ) -> Envelope:
+        return await self.call(
+            "docx_append_text",
+            {
+                "project_id": project_id,
+                "document_id": document_id,
+                "lines": list(lines),
+            },
+        )
+
+    async def docx_replace_text(
+        self, project_id: str, document_id: str, lines: Sequence[str]
+    ) -> Envelope:
+        return await self.call(
+            "docx_replace_text",
+            {
+                "project_id": project_id,
+                "document_id": document_id,
+                "lines": list(lines),
+            },
+        )
+
     # -- 连接方式 -------------------------------------------------------
     @classmethod
     @asynccontextmanager

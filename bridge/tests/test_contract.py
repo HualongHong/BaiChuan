@@ -26,15 +26,17 @@ CONTRACT_ROOT = Path(__file__).resolve().parents[1] / "contract"
 
 
 def test_contract_version_consistent():
-    for loader in (load_tools, load_errors, load_identity, load_events, load_config):
-        assert loader()["contract_version"] == CONTRACT_VERSION
+    # 合并视图（load_tools）声明当前版本；分文件是冻结历史件，只要求不晚于当前版本
+    assert load_tools()["contract_version"] == CONTRACT_VERSION
+    for loader in (load_errors, load_identity, load_events, load_config):
+        assert loader()["contract_version"] <= CONTRACT_VERSION
 
 
 def test_tool_names_match_frozen_contract():
     # 冻结文件按字母序排，TOOL_NAMES 按语义序排：比集合，不比顺序
     assert set(tool_names()) == set(TOOL_NAMES)
-    assert len(TOOL_NAMES) == 9
-    assert len(set(tool_names())) == 9
+    assert len(TOOL_NAMES) == 16
+    assert len(set(tool_names())) == 16
     assert_tool_set(tool_names())
 
 
