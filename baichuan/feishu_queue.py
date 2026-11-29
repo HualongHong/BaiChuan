@@ -21,7 +21,7 @@ VALID_STATUSES = ("done", "failed")
 
 
 def _classify(text: str) -> str:
-    """feedback 五分类本体驱动（hongyan/ontology.py）：与 feishu_feedback
+    """feedback 五分类本体驱动（baichuan/ontology.py）：与 feishu_feedback
     的 _classify_external 共用同一份 SKOS 词表，消除重复规则。"""
     from .ontology import classify_feedback
 

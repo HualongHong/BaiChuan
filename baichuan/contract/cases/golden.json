@@ -133,7 +133,7 @@
     "direction": "push",
     "dry_run": true
    },
-   "response": "[repositories] 配置/同步失败: 未配置 HONGYAN_KB_REPOSITORIES 多仓库清单"
+   "response": "[repositories] 配置/同步失败: 未配置 BAICHUAN_KB_REPOSITORIES 多仓库清单"
   },
   {
    "server": "kb-steward",
@@ -153,7 +153,7 @@
     "source": "router_queue",
     "dry_run": true
    },
-   "response": "导入失败: 未配置 HONGYAN_KB_REPOSITORIES 多仓库清单"
+   "response": "导入失败: 未配置 BAICHUAN_KB_REPOSITORIES 多仓库清单"
   }
  ]
 }

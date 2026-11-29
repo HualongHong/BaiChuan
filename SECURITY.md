@@ -20,17 +20,17 @@
 
 - `.env.example`：可提交的空值模板，说明模型、飞书凭据、router 参数和多仓库清单格式。
 - `config/development.env.example`：完全虚构的开发参数，可在 MIT 协议下分享；`.invalid` 域名不会连接真实服务。
-- 真实环境文件：放在仓库外，例如 `~/.config/hongyan/production.env`，仅保存于受控机器或密钥管理器，不进入 Git、对话、工单或日志。
-- `team.yaml` 真实副本放运行工作区（`HONGYAN_RUNTIME_DIR`），不入 git；`config/team*.example.yaml` 三份模板只含占位符。
+- 真实环境文件：放在仓库外，例如 `~/.config/baichuan/production.env`，仅保存于受控机器或密钥管理器，不进入 Git、对话、工单或日志。
+- `team.yaml` 真实副本放运行工作区（`BAICHUAN_RUNTIME_DIR`），不入 git；`config/team*.example.yaml` 三份模板只含占位符。
 
-`HONGYAN_RUNTIME_DIR` 与真实凭据记录在同一个仓库外环境文件中，指向本机运行工作区。反馈、候选、归档、知识条目、裁决队列、报告、遥测和同步映射均写入该工作区，不进入技能套件仓库。
+`BAICHUAN_RUNTIME_DIR` 与真实凭据记录在同一个仓库外环境文件中，指向本机运行工作区。反馈、候选、归档、知识条目、裁决队列、报告、遥测和同步映射均写入该工作区，不进入技能套件仓库。
 
 真实文件应限制为仅当前用户可读写：
 
 ```bash
-chmod 600 ~/.config/hongyan/production.env
+chmod 600 ~/.config/baichuan/production.env
 set -a
-source ~/.config/hongyan/production.env
+source ~/.config/baichuan/production.env
 set +a
 ```
 
@@ -54,17 +54,17 @@ set +a
 
 ## 访问基础模型
 
-`HONGYAN_MODEL_*` 是给 MCP 客户端或模型网关登记的参数，HongYan MCP 服务本身不调用基础模型、也不读取这些变量。API Key 应保留在客户端或网关中，模型提示词只包含完成任务所需的最少内容。生产使用应配置 HTTPS、允许的 API 地址、超时、日志脱敏和数据保留策略。
+`BAICHUAN_MODEL_*` 是给 MCP 客户端或模型网关登记的参数，Baichuan MCP 服务本身不调用基础模型、也不读取这些变量。API Key 应保留在客户端或网关中，模型提示词只包含完成任务所需的最少内容。生产使用应配置 HTTPS、允许的 API 地址、超时、日志脱敏和数据保留策略。
 
 ## 发送知识库条目
 
-飞书反馈正文、反馈索引、飞书知识条目和 ima 导出包会先经过 `hongyan.security.redact_sensitive`，隐藏常见 API Key、Token、Bearer 凭据、私钥、带凭据 URL、邮箱和手机号。原始本地条目不被改写。
+飞书反馈正文、反馈索引、飞书知识条目和 ima 导出包会先经过 `baichuan.security.redact_sensitive`，隐藏常见 API Key、Token、Bearer 凭据、私钥、带凭据 URL、邮箱和手机号。原始本地条目不被改写。
 
 自动规则只能识别已知格式，不能保证识别所有商业机密、内部地址或个人信息。外发前仍需人工审查；敏感条目不应进入公开知识库。错误、组织架构、内部空间 ID 和仓库 URL 也应按部署方政策处理。
 
 ## 多仓库清单（v2：载体化）
 
-`HONGYAN_KB_REPOSITORIES` 是 JSON 数组，每项包含：
+`BAICHUAN_KB_REPOSITORIES` 是 JSON 数组，每项包含：
 
 - `name`：唯一名称；
 - `role`：`primary`（必须且只能有一个）或 `sync`（可有多个）；
@@ -75,7 +75,7 @@ set +a
 - `enabled`：可选布尔值，默认 `true`；
 - `branch`：Git 目标的可选分支；
 - `outbox`：ima 目标的可选输出目录，也可用本地 `url` 或 `file://` 地址；
-- `vault` / `managed_dir`：Obsidian Vault 路径与套件专属子目录，默认管理 `HongYan/`；
+- `vault` / `managed_dir`：Obsidian Vault 路径与套件专属子目录，默认管理 `Baichuan/`；
 - `carriers`：载体声明 `{kb_entry: "both", ...}`（`off/push/pull/both`）；**显式声明的仓库走载体引擎**（三向哈希、双向、冲突报告），不声明则保持 v1 导出行为；
 - `authority`：该仓库作为权威源的载体列表（必须同时声明 `both`；冲突人工裁决时作为参考）。
 

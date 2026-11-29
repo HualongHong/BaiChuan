@@ -5,8 +5,8 @@ import json
 import subprocess
 
 from conftest import FakeRouterClient
-from hongyan.repositories import parse_repositories
-from hongyan.sync import sync_knowledge
+from baichuan.repositories import parse_repositories
+from baichuan.sync import sync_knowledge
 
 
 def _legacy_git(tmp_path):
@@ -39,7 +39,7 @@ def test_legacy_list_uses_exporter_path(ws, tmp_path, monkeypatch):
         called.append(repository["name"])
         return {"status": "dry_run", "files": [], "branch": "", "dry_run": dry_run}
 
-    import hongyan.sync as syncmod
+    import baichuan.sync as syncmod
 
     monkeypatch.setattr(syncmod, "export_git", fake_export_git)
     repos = [

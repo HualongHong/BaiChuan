@@ -8,9 +8,9 @@ from __future__ import annotations
 import pytest
 
 from conftest import FakeRouterClient
-from hongyan import feedback as fbmod
-from hongyan.carriers.router_client import FeishuError, RouterClient
-from hongyan.feishu_feedback import (
+from baichuan import feedback as fbmod
+from baichuan.carriers.router_client import FeishuError, RouterClient
+from baichuan.feishu_feedback import (
     FEEDBACK_PARENT_TITLE,
     pull_feedback,
     push_feedback,

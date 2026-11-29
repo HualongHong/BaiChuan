@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 
-from hongyan.carriers import engine
-from hongyan.entries import read_entry, write_entry
+from baichuan.carriers import engine
+from baichuan.entries import read_entry, write_entry
 
 from conftest import WS_CONFIG, make_ws_entry as _entry
 
@@ -18,7 +18,7 @@ def _git_repo(tmp_path, ws, name="gitremote", **carriers):
     if carriers is None or not carriers:
         carriers = {"kb_entry": "both", "ledger_state": "both"}
     return {"name": name, "role": "sync", "type": "git", "url": str(target),
-            "space_id": "", "vault": "", "managed_dir": "HongYan", "enabled": True,
+            "space_id": "", "vault": "", "managed_dir": "Baichuan", "enabled": True,
             "carriers": carriers, "authority": []}
 
 
@@ -37,7 +37,7 @@ def test_git_first_push_and_baseline(ws, tmp_path):
     assert remote_file.is_file()
     log = subprocess.run(["git", "log", "--oneline"], cwd=tmp_path / "gitremote",
                          capture_output=True, text=True).stdout
-    assert "hongyan sync" in log
+    assert "baichuan sync" in log
 
 
 def test_git_pull_brings_remote_changes(ws, tmp_path):
@@ -82,7 +82,7 @@ def test_git_ledger_state_push_and_pull(ws, tmp_path):
     res = engine.sync_repository(ws, repo, dry_run=False)
     ledger_rec = next(r for r in res["results"] if r["carrier"] == "ledger_state")
     assert ledger_rec["status"] == "ok"
-    remote_ledger = tmp_path / "gitremote" / ".hongyan-state" / "ledger.jsonl"
+    remote_ledger = tmp_path / "gitremote" / ".baichuan-state" / "ledger.jsonl"
     assert remote_ledger.is_file()
     remote_ledger.write_text('{"e": 2}\n', encoding="utf-8")
     _commit_all(tmp_path / "gitremote")
@@ -101,7 +101,7 @@ def test_git_idempotent_second_run(ws, tmp_path):
 
 def test_git_batch_push_single_commit(ws, tmp_path, monkeypatch):
     """多条目一次同步：批量通道只产生一个 sync 提交，且不走单条 push。"""
-    from hongyan.carriers.git_remote import GitDriver
+    from baichuan.carriers.git_remote import GitDriver
 
     for eid, title in (("kb_222222222222", "条目二"), ("kb_333333333333", "条目三")):
         fm, body = _entry(eid, title)
@@ -118,7 +118,7 @@ def test_git_batch_push_single_commit(ws, tmp_path, monkeypatch):
     assert sorted(kb["pushed"]) == ["kb_111111111111", "kb_222222222222", "kb_333333333333"]
     log = subprocess.run(["git", "log", "--oneline"], cwd=tmp_path / "gitremote",
                          capture_output=True, text=True).stdout
-    assert log.count("hongyan sync") == 1  # 批量：单次提交
+    assert log.count("baichuan sync") == 1  # 批量：单次提交
 
 
 def test_git_batch_push_isolates_item_error(ws, tmp_path):
@@ -136,7 +136,7 @@ def test_git_batch_push_isolates_item_error(ws, tmp_path):
 
 
 def test_git_batch_pull_brings_multiple_changes(ws, tmp_path, monkeypatch):
-    from hongyan.carriers.git_remote import GitDriver
+    from baichuan.carriers.git_remote import GitDriver
 
     repo = _git_repo(tmp_path, ws)
     engine.sync_repository(ws, repo, dry_run=False)

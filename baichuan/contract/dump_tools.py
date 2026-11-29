@@ -1,9 +1,9 @@
-"""从活的鸿雁 MCP server 内省工具面，冻结/校验 tools.json。
+"""从活的百川 MCP server 内省工具面，冻结/校验 tools.json。
 
 用法：
-  python3 -m hongyan.contract.dump_tools            # 再生产物 → tools.generated.json，并 diff 冻结文件
-  python3 -m hongyan.contract.dump_tools --freeze   # 首次冻结：写 tools.json 与 tools.generated.json
-  python3 -m hongyan.contract.dump_tools --stdout   # 只打印内省结果（JSON）
+  python3 -m baichuan.contract.dump_tools            # 再生产物 → tools.generated.json，并 diff 冻结文件
+  python3 -m baichuan.contract.dump_tools --freeze   # 首次冻结：写 tools.json 与 tools.generated.json
+  python3 -m baichuan.contract.dump_tools --stdout   # 只打印内省结果（JSON）
 
 退出码：0 = 无漂移；1 = 漂移或错误。
 """
@@ -16,8 +16,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from hongyan.contract import CONTRACT_DIR, CONTRACT_VERSION
-from hongyan.contract.fixtures import build_workspace, load_servers
+from baichuan.contract import CONTRACT_DIR, CONTRACT_VERSION
+from baichuan.contract.fixtures import build_workspace, load_servers
 
 FROZEN = CONTRACT_DIR / "tools.json"
 GENERATED = CONTRACT_DIR / "tools.generated.json"
@@ -38,7 +38,7 @@ async def _list_tools(mcp) -> list[dict]:
 
 
 def introspect() -> dict:
-    with tempfile.TemporaryDirectory(prefix="hongyan-contract-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="baichuan-contract-") as tmp:
         ws = build_workspace(Path(tmp))
         servers = load_servers(ws)
         tools: list[dict] = []

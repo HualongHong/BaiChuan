@@ -9,8 +9,8 @@ import json
 
 import pytest
 
-from hongyan.candidates import archive_candidate, promote
-from hongyan.paths import Layout
+from baichuan.candidates import archive_candidate, promote
+from baichuan.paths import Layout
 
 pytest.importorskip("mcp", reason="kb-steward server 依赖 mcp 包")
 

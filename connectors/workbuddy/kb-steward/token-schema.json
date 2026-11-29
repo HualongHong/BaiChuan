@@ -1,16 +1,16 @@
 {
-  "title": "鸿雁知识治理配置",
-  "title_en": "HongYan Steward Configuration",
+  "title": "百川知识治理配置",
+  "title_en": "Baichuan Steward Configuration",
   "description": "凭据仅保存在本机 ~/.workbuddy 目录。套件路径需与 mcp.json 的 cwd 保持一致；运行数据写入独立工作区。",
   "description_en": "Credentials are stored locally in ~/.workbuddy. Keep the suite path aligned with mcp.json cwd.",
-  "docUrl": "https://github.com/HualongHong/HONGYAN/blob/main/SECURITY.md",
+  "docUrl": "https://github.com/HualongHong/BaiChuan/blob/main/SECURITY.md",
   "docLabel": "环境参数与安全说明",
   "fields": [
-    {"key": "HONGYAN_ROOT", "label": "套件根目录", "type": "text", "required": true, "placeholder": "/absolute/path/to/HongYan"},
-    {"key": "HONGYAN_RUNTIME_DIR", "label": "本机运行工作区", "type": "text", "required": true, "placeholder": "/absolute/path/to/HongYan-runtime"},
+    {"key": "BAICHUAN_ROOT", "label": "套件根目录", "type": "text", "required": true, "placeholder": "/absolute/path/to/Baichuan"},
+    {"key": "BAICHUAN_RUNTIME_DIR", "label": "本机运行工作区", "type": "text", "required": true, "placeholder": "/absolute/path/to/Baichuan-runtime"},
     {"key": "FEISHU_APP_ID", "label": "飞书 App ID", "type": "text", "required": false},
     {"key": "FEISHU_APP_SECRET", "label": "飞书 App Secret", "type": "password", "required": false},
     {"key": "FEISHU_TENANT_ACCESS_TOKEN", "label": "飞书短期 Token（可选）", "type": "password", "required": false},
-    {"key": "HONGYAN_KB_REPOSITORIES", "label": "多仓库 JSON 清单（可选）", "type": "text", "required": false, "description": "包含一个 primary 和至少一个 sync；不要在此填写带凭据 URL。"}
+    {"key": "BAICHUAN_KB_REPOSITORIES", "label": "多仓库 JSON 清单（可选）", "type": "text", "required": false, "description": "包含一个 primary 和至少一个 sync；不要在此填写带凭据 URL。"}
   ]
 }

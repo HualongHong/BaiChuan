@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""鸿雁侧飞书实机联调最小检查（默认只读）。
+"""百川侧飞书实机联调最小检查（默认只读）。
 
 步骤：
   1. 用 FEISHU_APP_ID / FEISHU_APP_SECRET 换取 tenant_access_token（auth 连通性）；
@@ -33,7 +33,7 @@ def _space_id(arg: str) -> str:
     if env:
         return env
     try:
-        from hongyan.config import load_config
+        from baichuan.config import load_config
 
         cfg = load_config(REPO_ROOT)
         return str((cfg.get("feishu") or {}).get("knowledge_space_id") or "")
@@ -42,7 +42,7 @@ def _space_id(arg: str) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="鸿雁侧飞书实机联调最小检查（只读）")
+    ap = argparse.ArgumentParser(description="百川侧飞书实机联调最小检查（只读）")
     ap.add_argument("--space-id", default="", help="wiki 空间 id（默认取环境变量/配置文件）")
     ap.add_argument("--base-url", default="", help="API 根（默认 FEISHU_BASE_URL 或官方域名）")
     args = ap.parse_args()

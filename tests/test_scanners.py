@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import json
 
-from hongyan.entries import read_entry
-from hongyan.paths import Layout
-from hongyan.scanners import conflicts, duplicates, stale
+from baichuan.entries import read_entry
+from baichuan.paths import Layout
+from baichuan.scanners import conflicts, duplicates, stale
 
 
 def test_duplicates_archives_keeping_earliest(repo, make_entry):

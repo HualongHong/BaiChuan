@@ -1,20 +1,20 @@
-# SPEC：鸿雁多团队协同知识库 v2（分布式架构）
+# SPEC：百川多团队协同知识库 v2（分布式架构）
 
-> 本文档是开发规格，同时作为 goal 模式的执行依据。愿景：鸿雁从"单团队知识库治理套件"
+> 本文档是开发规格，同时作为 goal 模式的执行依据。愿景：百川从"单团队知识库治理套件"
 > 演进为"**多团队、多主机、多用户、多平台**的协同知识系统"。当前优先服务一个
 > **研究团队（飞书平台共享数据）**，但所有设计必须可泛化到其他团队目的、其他平台组合。
 
 ## 1. 背景与现状
 
-- 鸿雁仓已有：84 项测试的知识库核心（条目/台账/去重/冲突检测）、MCP 双服务
+- 百川仓已有：84 项测试的知识库核心（条目/台账/去重/冲突检测）、MCP 双服务
   （kb-steward、kb-feedback）、平台导出器（feishu/git/ima/obsidian）、多仓库清单
-  （`HONGYAN_KB_REPOSITORIES`）。当前缺陷：所有仓库都只是**导出目标**，权威源被
+  （`BAICHUAN_KB_REPOSITORIES`）。当前缺陷：所有仓库都只是**导出目标**，权威源被
   写死为本地 entries（隐性单中心）。
 - 刚拷入未提交：`routers/feishu_router/`（34 测试，多 Agent 共用飞书 bot 的 MCP
   Server，ACL + 句柄化 + 受控读写 + 写审计 + 消息队列）与 `bridge/`（21 测试，
   冻结契约 + 六接缝 Protocol + MCP 客户端适配器）。来源 feishu-project-router 仓
   （冻结 5ae6d33）。
-- 测试状态：鸿雁 84 passed、bridge 21 passed（含一致性）；router 29 passed + 5
+- 测试状态：百川 84 passed、bridge 21 passed（含一致性）；router 29 passed + 5
   failed，根因本机缺 `lark-oapi>=1.7.3`（SPEC 启动版本闸门的设计行为），已用
   `pip install --target=/tmp/router-test-deps` 备好。
 
@@ -45,7 +45,7 @@
 └──────────────────────────────┬──────────────────────────────┘
                                ▼
 ┌──────────────── 契约层（吸收 bridge 设计）──────────────────┐
-│ hongyan 工具面 contract/*.json + golden + dump/diff 漂移检测  │
+│ baichuan 工具面 contract/*.json + golden + dump/diff 漂移检测  │
 │ bridge/contract（router 契约，冻结保持）                      │
 └──────────────────────────────┬──────────────────────────────┘
                                ▼
@@ -97,37 +97,37 @@
 - 本 SPEC 落为仓库内 `SPECS/distributed-sync.md` 并打勾 WP0；
 - 提交推送，作为干净基线。
 
-### WP1 契约化鸿雁工具面（~4h）✅ 2026-11-26
-- 从 kb-steward/kb-feedback server 代码内省生成 `hongyan/contract/tools.json`、
+### WP1 契约化百川工具面（~4h）✅ 2026-11-26
+- 从 kb-steward/kb-feedback server 代码内省生成 `baichuan/contract/tools.json`、
   `errors.json`、`config.json`（schema 风格对齐 bridge/contract）；
-- `hongyan/contract/dump_tools.py` 再生产物；`tests/test_contract_drift.py`
+- `baichuan/contract/dump_tools.py` 再生产物；`tests/test_contract_drift.py`
   漂移即红；
 - golden 基线：每工具 ≥1 条 dry-run 请求/响应入 `contract/cases/golden.json`；
 - 校验脚本断言契约文件不含真实 ID/绝对路径。
 - 判据：契约 + 守护测试全绿。
 
 ### WP2 载体类型系统与仓库权威化（~7h，v2 重做）✅ 2026-11-26
-- `hongyan/carriers/__init__.py`：CarrierType 注册表（v1 实现 kb_entry /
+- `baichuan/carriers/__init__.py`：CarrierType 注册表（v1 实现 kb_entry /
   ledger_state；table_record / message 在 WP3 注册；asset 占位）；
-- `hongyan/carriers/base.py`：`CarrierDriver` Protocol——
+- `baichuan/carriers/base.py`：`CarrierDriver` Protocol——
   `normalize(item) -> canonical`、`diff(local, remote, base) -> changes|conflict`、
   `push`、`pull`；canonical 形式必须可哈希、可序列化；
-- `hongyan/repositories.py` 升级：每仓库声明 `carriers: {kb_entry: "both",
+- `baichuan/repositories.py` 升级：每仓库声明 `carriers: {kb_entry: "both",
   ledger_state: "push", ...}`（off/push/pull/both）；`authority` 字段细化到
   `(仓库, 载体)`；新增 `host` 仓库类型（本地/挂载路径，支持全载体，含 `* 通配`）；
-- 引擎 `hongyan/sync.py` 重写：按 载体×仓库 调度驱动；三向 hash（本地/远端/
+- 引擎 `baichuan/sync.py` 重写：按 载体×仓库 调度驱动；三向 hash（本地/远端/
   base——base 记录在 sync-state）冲突 → `conflicts` 报告不覆盖；失败按仓库隔离；
 - 现有 feishu/git/ima/obsidian 导出器逐个改造为 kb_entry 载体驱动；台账纳入
   ledger_state 载体（git/host 通道可同步状态）；
-- 兼容性：旧 `HONGYAN_KB_REPOSITORIES` 清单自动升级（无 carriers 声明时
+- 兼容性：旧 `BAICHUAN_KB_REPOSITORIES` 清单自动升级（无 carriers 声明时
   按旧语义推导：全部 kb_entry push，primary 升级 authority 声明）。
 - 判据：载体×模式×冲突矩阵参数化测试全绿；旧清单兼容测试；84 基线不回退。
 
 ### WP3 飞书协作通道（~5h）✅ 2026-11-26
-- `hongyan/carriers/feishu_bitable.py`：经 `bridge` 的 McpRouterClient 调
+- `baichuan/carriers/feishu_bitable.py`：经 `bridge` 的 McpRouterClient 调
   resolve_route / list_records / append_record / update_record——注册
   table_record 载体；
-- `hongyan/carriers/feishu_queue.py`：message 载体（get_pending_messages →
+- `baichuan/carriers/feishu_queue.py`：message 载体（get_pending_messages →
   处理 → update_message_status 状态机）；feedback 新增
   `channel: "router_queue"`，云文档文件夹通道保留为 fallback；
 - 身份透传 principal，router ACL/审计生效；失败关闭（router 不可达即报错，

@@ -3,8 +3,8 @@
   "envelope": {
     "success": "JSON 字符串（结构化结果）或单行确认文本",
     "param_error": "以「错误：」前缀返回的单行文本，说明参数不合法（调用方修正后重试）",
-    "config_missing": "单行文本说明未配置项（如「未配置 HONGYAN_KB_REPOSITORIES 多仓库清单」）",
-    "unexpected": "未捕获异常不得直接透出；经 hongyan.security.redact_sensitive 脱敏后以错误形态返回"
+    "config_missing": "单行文本说明未配置项（如「未配置 BAICHUAN_KB_REPOSITORIES 多仓库清单」）",
+    "unexpected": "未捕获异常不得直接透出；经 baichuan.security.redact_sensitive 脱敏后以错误形态返回"
   },
   "enums": {
     "issue_type": ["ambiguity", "conflict", "incorrect", "missing", "outdated"],

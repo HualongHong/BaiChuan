@@ -15,7 +15,7 @@ Windows 凭据管理器 / macOS Keychain / Linux secret-tool ──读内存─�
 - `scripts/live_inject.py`：从 stdin 读一行 JSON（键值均为字符串），注入子
   进程环境；子进程 stdout/stderr 逐行脱敏（凭据值及其 URL 编码形态替换为
   `***`）；凭据出现在子进程 argv 时拒绝启动；退出码透传。
-- `scripts/live_check.py`：默认子命令，鸿雁侧最小实机检查（只读）——
+- `scripts/live_check.py`：默认子命令，百川侧最小实机检查（只读）——
   ① 用 `FEISHU_APP_ID`/`FEISHU_APP_SECRET` 换 `tenant_access_token`；
   ② 若解析到 space_id（`--space-id` > `FEISHU_SPACE_ID` > kb-config.yaml
   的 `feishu.knowledge_space_id`），列举 wiki 根节点计数。
@@ -35,7 +35,7 @@ $payload = @{
     FEISHU_APP_ID     = "cli_填你的app_id"
     FEISHU_APP_SECRET = $s.GetNetworkCredential().Password
 } | ConvertTo-Json -Compress
-$payload | ssh <linux主机> "cd /WORKSPACE/Dev/HongYan && python3 scripts/live_inject.py"
+$payload | ssh <linux主机> "cd /WORKSPACE/Dev/Baichuan && python3 scripts/live_inject.py"
 ```
 
 - 最后一行不加 `-- 命令` 时默认执行 `scripts/live_check.py`；
@@ -72,7 +72,7 @@ macOS 发起示例（ssh 到 Ubuntu 开发服务器）：
 PAYLOAD=$(jq -nc --arg id "cli_填你的app_id" \
   --arg sec "$(security find-generic-password -s feishu-router -w)" \
   '{FEISHU_APP_ID:$id, FEISHU_APP_SECRET:$sec}')
-echo "$PAYLOAD" | ssh <linux主机> "cd /WORKSPACE/Dev/HongYan && python3 scripts/live_inject.py"
+echo "$PAYLOAD" | ssh <linux主机> "cd /WORKSPACE/Dev/Baichuan && python3 scripts/live_inject.py"
 unset PAYLOAD
 ```
 
@@ -108,18 +108,18 @@ python3 scripts/live_inject.py --strict -- python3 scripts/live_check.py
 
 | 资源 | 名称 | 标识 | 创建方式 |
 |---|---|---|---|
-| 飞书 wiki 测试空间 | 鸿雁测试空间 HongYan-Test | spc_example_space_id | 人工创建（见下；wiki 建空间仅用户身份） |
-| router 注册表多维表格 | 鸿雁测试注册表 HongYan-Test-Registry | app=`bascnExampleRegistry` table=`tblRegistryExample` | 应用身份 API 代建（九字段 DDL，见 router SPEC §4.2） |
-| 测试项目库多维表格 | 鸿雁测试项目库 HongYan-Test-Project | app=`bascnExampleProject`；artifact_registry=`tblArtifactExample` metric_long=`tblMetricExample` review_table=`tblReviewExample` | 应用身份 API 代建（三张角色表） |
+| 飞书 wiki 测试空间 | 百川测试空间 Baichuan-Test | spc_example_space_id | 人工创建（见下；wiki 建空间仅用户身份） |
+| router 注册表多维表格 | 百川测试注册表 Baichuan-Test-Registry | app=`bascnExampleRegistry` table=`tblRegistryExample` | 应用身份 API 代建（九字段 DDL，见 router SPEC §4.2） |
+| 测试项目库多维表格 | 百川测试项目库 Baichuan-Test-Project | app=`bascnExampleProject`；artifact_registry=`tblArtifactExample` metric_long=`tblMetricExample` review_table=`tblReviewExample` | 应用身份 API 代建（三张角色表） |
 | 注册表项目行 | hy-live-proj | record=`recExampleRow` | 应用身份 API 写入（指向测试空间 + 项目库） |
-| 测试群（机器人已入群） | 鸿雁联调群 | `oc_example_chat` | 人工创建；事件订阅 im.message.receive_v1 已开（长连接） |
+| 测试群（机器人已入群） | 百川联调群 | `oc_example_chat` | 人工创建；事件订阅 im.message.receive_v1 已开（长连接） |
 
 **为什么空间要人工创建**：飞书「创建知识空间」接口仅支持
 user_access_token（用户身份），不支持应用身份（tenant_access_token），
 与权限 scope 无关（[官方文档](https://open.feishu.cn/document/server-docs/docs/wiki-v2/space/create)、
 [API 参考](https://feishu.apifox.cn/api-10829904)）。步骤：
 
-1. 在飞书客户端知识库页面新建空间「鸿雁测试空间 HongYan-Test」；
+1. 在飞书客户端知识库页面新建空间「百川测试空间 Baichuan-Test」；
 2. 给应用授权（知识库成员面板**不能直接搜索机器人**，二选一）：
    - **方式一（优先）**：知识库页面右上角「···」→「添加文档应用」，
      直接添加本套件的自建应用；
@@ -135,7 +135,7 @@ user_access_token（用户身份），不支持应用身份（tenant_access_toke
 ```bash
 read -rs -p "App Secret: " SEC; echo; \
 printf '{"FEISHU_APP_ID":"cli_填你的AppID","FEISHU_APP_SECRET":"%s","FEISHU_SPACE_ID":"sp_填空间id"}' "$SEC" \
-  | ssh user@dev-host "python3 /WORKSPACE/Dev/HongYan/scripts/live_inject.py -- python3 /WORKSPACE/Dev/HongYan/scripts/live_setup_test_space.py"; unset SEC
+  | ssh user@dev-host "python3 /WORKSPACE/Dev/Baichuan/scripts/live_inject.py -- python3 /WORKSPACE/Dev/Baichuan/scripts/live_setup_test_space.py"; unset SEC
 ```
 
 在 dev-host 本机则去掉 `ssh user@dev-host "` 与结尾引号。成功标志：

@@ -31,7 +31,7 @@ service-account*.json
 *.sqlite3
 router.db*
 
-# 本机运行工作区不属于技能套件；由 HONGYAN_RUNTIME_DIR 指定或按需创建
+# 本机运行工作区不属于技能套件；由 BAICHUAN_RUNTIME_DIR 指定或按需创建
 /archive/
 /candidates/
 /feedback-inbox/
@@ -41,4 +41,4 @@ router.db*
 /connectors/feishu/inbox/
 /connectors/ima/inbox/
 /connectors/ima/outbox/
-/.hongyan-runtime/
+/.baichuan-runtime/

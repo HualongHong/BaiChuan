@@ -1,4 +1,4 @@
-# 鸿雁（HongYan）知识库 — 领域作用域与治理配置
+# 百川（Baichuan）知识库 — 领域作用域与治理配置
 # 本文件为唯一领域配置来源；新增知识库只需在 domains 下加一段声明。
 schema_version: "kb-v1"
 

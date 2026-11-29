@@ -1,4 +1,4 @@
-"""条目前世今生（hongyan/provenance.py）：从既有事实组合溯源链。
+"""条目前世今生（baichuan/provenance.py）：从既有事实组合溯源链。
 
 repo fixture 是 git 工作区（conftest 初始化并提交一次），feedback 记录与
 ledger 事件均可从流水线自然产生。
@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import json
 
-from hongyan import feedback as fbmod
-from hongyan.ledger import record
-from hongyan.provenance import lineage
-from hongyan.triage import run_triage
+from baichuan import feedback as fbmod
+from baichuan.ledger import record
+from baichuan.provenance import lineage
+from baichuan.triage import run_triage
 
 
 def _triage_one(repo, make_feedback):
@@ -18,7 +18,7 @@ def _triage_one(repo, make_feedback):
     run_triage(repo, dry_run=False)
     candidates = list((repo / "candidates").rglob("*.md"))
     assert candidates
-    from hongyan.entries import read_entry
+    from baichuan.entries import read_entry
     fm, _ = read_entry(candidates[0])
     return fm["id"], fm["feedback_ref"]
 
@@ -57,7 +57,7 @@ def test_lineage_redacts_secrets(repo, make_feedback):
                   scenario="缺少 api_key=lineage-secret 的说明")
     run_triage(repo, dry_run=False)
     candidates = list((repo / "candidates").rglob("*.md"))
-    from hongyan.entries import read_entry
+    from baichuan.entries import read_entry
     fm, _ = read_entry(candidates[0])
 
     chain = lineage(repo, fm["id"])

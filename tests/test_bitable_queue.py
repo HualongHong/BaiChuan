@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import json
 
-from hongyan import feedback as fbmod
-from hongyan.carriers import engine
-from hongyan.feishu_queue import consume_router_queue
+from baichuan import feedback as fbmod
+from baichuan.carriers import engine
+from baichuan.feishu_queue import consume_router_queue
 
 
 class FakePort:
@@ -53,7 +53,7 @@ class FakePort:
 def _bitable_repo(**carriers):
     carriers = carriers or {"table_record": "both"}
     return {"name": "bt", "role": "sync", "type": "bitable", "space_id": "",
-            "url": "", "vault": "", "managed_dir": "HongYan", "enabled": True,
+            "url": "", "vault": "", "managed_dir": "Baichuan", "enabled": True,
             "carriers": carriers, "authority": [], "project_id": "proj_001"}
 
 
@@ -209,7 +209,7 @@ def test_queue_failure_reports_redacted_error(ws, tmp_path, monkeypatch):
 def test_bridge_port_unwraps_envelopes_to_lists():
     """回归：raise_for_status 返回业务字段 dict，协议要求 list[dict]；
     不解包时驱动迭代的是字典键（str），实机首测即暴露。"""
-    from hongyan.carriers import feishu_bitable
+    from baichuan.carriers import feishu_bitable
 
     class _FakeResult:
         def __init__(self, data):
@@ -230,7 +230,7 @@ def test_bridge_port_update_message_status_maps_args():
     TypeError（实机首测暴露）；message_id 全局唯一，应包成单元素列表。"""
     import asyncio
 
-    from hongyan.carriers import feishu_bitable
+    from baichuan.carriers import feishu_bitable
 
     captured: dict = {}
 
@@ -256,7 +256,7 @@ def test_bridge_port_update_message_status_maps_args():
 def test_bridge_port_stdio_args_honor_env(monkeypatch):
     """FEISHU_ROUTER_DB_PATH / FEISHU_ROUTER_POLICY_FILE 经环境变量传给
     stdio 子进程：否则 router.db 落仓库目录，受限模式也无从挂载策略。"""
-    from hongyan.carriers import feishu_bitable
+    from baichuan.carriers import feishu_bitable
 
     monkeypatch.delenv("FEISHU_ROUTER_DB_PATH", raising=False)
     monkeypatch.delenv("FEISHU_ROUTER_POLICY_FILE", raising=False)

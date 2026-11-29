@@ -49,11 +49,11 @@
 
 ## SPEC v2.2 融合改造相关（2026-11-29）
 
-11. **直连 FeishuClient 已删除**：hongyan 包不再出现 app 凭据；唯一例外是
+11. **直连 FeishuClient 已删除**：baichuan 包不再出现 app 凭据；唯一例外是
     `scripts/feishu_admin.py`（运维引导专用，不进运行时 import，凭据仍走
     stdin 注入）。飞书 I/O 一律经 feishu_router + `RouterClient`。
 12. **feedback 存储位置迁移**：feedback 文档从独立 feedback 空间迁到项目
-    wiki 空间内 `feedback（鸿雁）` 父节点下（SPEC v2.2 §4.6）；旧空间的
+    wiki 空间内 `feedback（百川）` 父节点下（SPEC v2.2 §4.6）；旧空间的
     历史 feedback 需人工迁移或在飞书侧归档。`feishu.feedback_space_id`
     配置项降级为遗留提示，不再被读取。
 13. **router 侧需给调用方密钥补 wiki 角色**：access_policy 的

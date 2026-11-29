@@ -1,4 +1,4 @@
-"""条目校验 CLI：python -m hongyan.validate [path ...]（默认 knowledge/ 与 candidates/）。"""
+"""条目校验 CLI：python -m baichuan.validate [path ...]（默认 knowledge/ 与 candidates/）。"""
 from __future__ import annotations
 
 import argparse
@@ -11,7 +11,7 @@ from .schema import validate_entry_file
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="hongyan.validate", description="校验 kb-v1 知识条目")
+    ap = argparse.ArgumentParser(prog="baichuan.validate", description="校验 kb-v1 知识条目")
     ap.add_argument("paths", nargs="*", default=["knowledge", "candidates"],
                     help="待校验的文件或目录（相对仓库根）")
     ap.add_argument("--root", default=None, help="仓库根（默认向上查找 kb-config.yaml）")

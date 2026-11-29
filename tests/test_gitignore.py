@@ -19,7 +19,7 @@ def test_gitignore_covers_feedback_and_steward_state():
     assert ".env.*" in text
     assert "*.pem" in text
     assert "/.steward/" in text
-    assert "/.hongyan-runtime/" in text
+    assert "/.baichuan-runtime/" in text
 
 
 def test_git_tracked_files_exclude_feedback(repo, make_feedback):

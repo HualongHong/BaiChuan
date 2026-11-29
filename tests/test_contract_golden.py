@@ -1,8 +1,8 @@
 """golden 基线守护：真调用用例的结果与冻结基线一致（全工具覆盖）。"""
 from __future__ import annotations
 
-from hongyan.contract import load_golden, load_tools
-from hongyan.contract.fixtures import CASES, run_cases
+from baichuan.contract import load_golden, load_tools
+from baichuan.contract.fixtures import CASES, run_cases
 
 
 def test_golden_matches_live_calls():

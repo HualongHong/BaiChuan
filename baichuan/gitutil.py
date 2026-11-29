@@ -26,12 +26,12 @@ def ensure_repo(root: str | Path) -> None:
     head = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "HEAD"],
                           capture_output=True)
     if head.returncode != 0:
-        name = os.environ.get("HONGYAN_GIT_AUTHOR_NAME", "HongYan Runtime")
-        email = os.environ.get("HONGYAN_GIT_AUTHOR_EMAIL", "hongyan-runtime@users.noreply.github.com")
+        name = os.environ.get("BAICHUAN_GIT_AUTHOR_NAME", "Baichuan Runtime")
+        email = os.environ.get("BAICHUAN_GIT_AUTHOR_EMAIL", "baichuan-runtime@users.noreply.github.com")
         _git(root, "config", "user.name", name)
         _git(root, "config", "user.email", email)
         _git(root, "add", "-A")
-        _git(root, "commit", "--allow-empty", "-m", "chore: initialize HongYan runtime")
+        _git(root, "commit", "--allow-empty", "-m", "chore: initialize Baichuan runtime")
 
 
 def ensure_tag(root: str | Path, prefix: str) -> str:

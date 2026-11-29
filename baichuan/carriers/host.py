@@ -2,7 +2,7 @@
 
 远端布局镜像本工作区子集：
     <hub>/knowledge/<domain>/*.md      kb_entry
-    <hub>/.hongyan-state/ledger.jsonl  ledger_state
+    <hub>/.baichuan-state/ledger.jsonl  ledger_state
 
 防越界：所有读写解析后必须仍位于 hub 目录内（拒绝符号链接逃逸）。
 """
@@ -62,7 +62,7 @@ class HostDriver:
         if carrier == "kb_entry":
             return self._entry_hashes(hub)
         if carrier == "ledger_state":
-            ledger = _guard(hub, hub / ".hongyan-state" / "ledger.jsonl")
+            ledger = _guard(hub, hub / ".baichuan-state" / "ledger.jsonl")
             if not ledger.is_file():
                 return {}
             import hashlib
@@ -79,7 +79,7 @@ class HostDriver:
                     return {"frontmatter": fm, "body": (body or "").strip()}
             raise KeyError(key)
         if carrier == "ledger_state":
-            ledger = _guard(hub, hub / ".hongyan-state" / "ledger.jsonl")
+            ledger = _guard(hub, hub / ".baichuan-state" / "ledger.jsonl")
             if not ledger.is_file():
                 raise KeyError(key)
             return {"content": ledger.read_text(encoding="utf-8")}
@@ -91,7 +91,7 @@ class HostDriver:
         if carrier == "kb_entry":
             return self._push_entry(root, hub, key, canonical, dry_run)
         if carrier == "ledger_state":
-            target = _guard(hub, hub / ".hongyan-state" / "ledger.jsonl")
+            target = _guard(hub, hub / ".baichuan-state" / "ledger.jsonl")
             content = str(canonical.get("content") or "")
             existed = target.is_file()
             if existed and target.read_text(encoding="utf-8") == content:

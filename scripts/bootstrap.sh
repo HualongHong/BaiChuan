@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 鸿雁（HongYan）依赖引导：无 pip 时经 get-pip.py 安装；venv 优先，--user 回退。
+# 百川（Baichuan）依赖引导：无 pip 时经 get-pip.py 安装；venv 优先，--user 回退。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY="${PYTHON:-python3}"

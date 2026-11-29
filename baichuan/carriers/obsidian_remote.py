@@ -4,7 +4,7 @@
   故 pull 可用；
 - 沿用 export_obsidian 的保护语义：未登记同名文件 / 手工修改文件不覆盖，
   以 item_errors 形式上报引擎（v1 不并入三向 conflicts，人工按报告裁决）；
-- manifest（.hongyan-manifest.json）记录文本 hash，驱动逐项维护。
+- manifest（.baichuan-manifest.json）记录文本 hash，驱动逐项维护。
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ class ObsidianDriver:
             value = unquote(urlsplit(value).path)
         if "://" in value or not value:
             raise ValueError("obsidian 仓库缺少 vault（本地路径或 file:// 路径）")
-        return value, str(repository.get("managed_dir") or "HongYan")
+        return value, str(repository.get("managed_dir") or "Baichuan")
 
     def _managed_md(self, managed: Path) -> list[Path]:
         if not managed.is_dir():
@@ -84,7 +84,7 @@ class ObsidianDriver:
         """Vault 保护语义：manifest 是信任基。
 
         涉及动作（push/pull）的条目中，文件与 manifest 不符（手工修改）或
-        manifest 无记录（非 HongYan 管理）一律改写为 conflict，报告人工裁决。
+        manifest 无记录（非 Baichuan 管理）一律改写为 conflict，报告人工裁决。
         """
         if carrier != "kb_entry":
             return plan
@@ -110,7 +110,7 @@ class ObsidianDriver:
             if not target.is_file():
                 continue
             if rel_file not in previous:
-                out[key] = "conflict"  # 非 HongYan 管理
+                out[key] = "conflict"  # 非 Baichuan 管理
             elif _hash(target.read_text(encoding="utf-8")) != previous[rel_file]:
                 out[key] = "conflict"  # 手工修改
         return out
@@ -144,7 +144,7 @@ class ObsidianDriver:
         exists = target.is_file()
         old_hash = previous.get(rel_file)
         if exists and old_hash is None:
-            raise ValueError(f"同名文件并非 HongYan 管理: {rel_file}")
+            raise ValueError(f"同名文件并非 Baichuan 管理: {rel_file}")
         if exists and _hash(target.read_text(encoding="utf-8")) != old_hash:
             raise ValueError(f"文件已被手工修改: {rel_file}")
         if exists and old_hash == new_hash:

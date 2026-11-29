@@ -18,21 +18,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import yaml
 from mcp.server.fastmcp import FastMCP
 
-import hongyan.candidates as candidates
-import hongyan.config as cfgmod
-import hongyan.gitutil as gitutil
-import hongyan.triage as triage
-import hongyan.sync as syncer
-from hongyan import feedback as fbmod
-from hongyan.entries import bump_updated, iter_entries, read_entry, rel, write_entry
-from hongyan.exporters import feishu_kb, ima as ima_exporter, obsidian as obsidian_exporter
-from hongyan.carriers.router_client import FeishuError, RouterClient, default_client
-from hongyan.feishu_feedback import pull_feedback, push_feedback
-from hongyan.importers.obsidian import import_obsidian
-from hongyan.paths import Layout, find_root
-from hongyan.repositories import load_repositories, registry_configured
-from hongyan.scanners import conflicts, duplicates, stale
-from hongyan.security import redact_sensitive
+import baichuan.candidates as candidates
+import baichuan.config as cfgmod
+import baichuan.gitutil as gitutil
+import baichuan.triage as triage
+import baichuan.sync as syncer
+from baichuan import feedback as fbmod
+from baichuan.entries import bump_updated, iter_entries, read_entry, rel, write_entry
+from baichuan.exporters import feishu_kb, ima as ima_exporter, obsidian as obsidian_exporter
+from baichuan.carriers.router_client import FeishuError, RouterClient, default_client
+from baichuan.feishu_feedback import pull_feedback, push_feedback
+from baichuan.importers.obsidian import import_obsidian
+from baichuan.paths import Layout, find_root
+from baichuan.repositories import load_repositories, registry_configured
+from baichuan.scanners import conflicts, duplicates, stale
+from baichuan.security import redact_sensitive
 
 ROOT = find_root()
 if not (ROOT / "kb-config.yaml").is_file():
@@ -40,12 +40,12 @@ if not (ROOT / "kb-config.yaml").is_file():
     import os as _os
 
     raise SystemExit(
-        "未找到 kb-config.yaml：请设置 HONGYAN_ROOT 指向知识库工作区，"
+        "未找到 kb-config.yaml：请设置 BAICHUAN_ROOT 指向知识库工作区，"
         "或在该工作区内启动服务"
-        f"（HONGYAN_ROOT={_os.environ.get('HONGYAN_ROOT', '未设置')}，cwd={_os.getcwd()}）")
+        f"（BAICHUAN_ROOT={_os.environ.get('BAICHUAN_ROOT', '未设置')}，cwd={_os.getcwd()}）")
 LAY = Layout(ROOT)
 
-INSTRUCTIONS = """你是鸿雁知识库（HongYan）的治理代理。知识维护的唯一流程：
+INSTRUCTIONS = """你是百川知识库（Baichuan）的治理代理。知识维护的唯一流程：
 1) steward_run(scope="triage") 维护时先拉取飞书 feedback 文件夹（未配置则跳过），再程序自动甄别入 candidates/；
 2) steward_run(scope="duplicates"/"conflicts"/"stale"/"candidates") 执行对应扫描；
 3) steward_inbox() 查看待裁决项与待确认候选；steward_inbox_resolve() 执行人类确认（promote=候选入库）或裁决（merge/mark_outdated/suppress/defer）；
@@ -365,7 +365,7 @@ def entry_lineage(entry_id: str) -> str:
 
     :param entry_id: 条目 id（kb_<12hex>）
     """
-    from hongyan.provenance import lineage
+    from baichuan.provenance import lineage
 
     result = lineage(ROOT, entry_id)
     if "error" in result:
@@ -407,14 +407,14 @@ def kb_import(source: str = "obsidian", path: str = "", subdir: str = "", dry_ru
     """
     if source == "router_queue":
         try:
-            from hongyan.carriers.feishu_bitable import make_port
-            from hongyan.feishu_queue import consume_router_queue
-            from hongyan.repositories import load_repositories
+            from baichuan.carriers.feishu_bitable import make_port
+            from baichuan.feishu_queue import consume_router_queue
+            from baichuan.repositories import load_repositories
 
             repos = [r for r in load_repositories()
                      if r["type"] == "bitable" and r.get("enabled", True)]
             if not repos:
-                return "错误：未配置启用的 bitable 仓库（HONGYAN_KB_REPOSITORIES 清单）"
+                return "错误：未配置启用的 bitable 仓库（BAICHUAN_KB_REPOSITORIES 清单）"
             report = consume_router_queue(ROOT, repos[0], make_port(repos[0]),
                                           limit=10, dry_run=dry_run)
             return json.dumps(report, ensure_ascii=False, indent=2)
@@ -467,7 +467,7 @@ def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True
             vault = os.environ.get("OBSIDIAN_VAULT_PATH", "")
             if not vault:
                 raise ValueError("未配置 OBSIDIAN_VAULT_PATH，Obsidian 导出已跳过")
-            managed_dir = os.environ.get("OBSIDIAN_MANAGED_DIR", "HongYan")
+            managed_dir = os.environ.get("OBSIDIAN_MANAGED_DIR", "Baichuan")
             r = obsidian_exporter.export_obsidian(ROOT, vault, managed_dir, dry_run=dry_run)
             out.append(f"[obsidian] {json.dumps(r, ensure_ascii=False)[:1200]}")
         except Exception as e:

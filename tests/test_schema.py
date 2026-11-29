@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from hongyan.config import domains, load_config
-from hongyan.schema import (
+from baichuan.config import domains, load_config
+from baichuan.schema import (
     dump_entry, new_id, parse_frontmatter, validate_entry_text, validate_feedback,
 )
 
@@ -79,7 +79,7 @@ def test_parse_roundtrip():
 
 
 def test_cli(repo, capsys):
-    from hongyan.validate import main
+    from baichuan.validate import main
 
     assert main(["knowledge", "--root", str(repo)]) == 0
     (repo / "knowledge/coding/bad.md").write_text("没有frontmatter", encoding="utf-8")

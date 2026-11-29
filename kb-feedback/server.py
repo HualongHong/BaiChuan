@@ -13,15 +13,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from mcp.server.fastmcp import FastMCP
 
-import hongyan.config as cfgmod
-import hongyan.feedback as fbmod
-import hongyan.ledger as ledger
-from hongyan.carriers.router_client import FeishuError, default_client
-from hongyan.feishu_feedback import push_feedback
-from hongyan.paths import find_root
-from hongyan.repositories import registry_configured
-from hongyan.schema import ISSUE_TYPES, USAGE_EVENTS
-from hongyan.security import redact_sensitive
+import baichuan.config as cfgmod
+import baichuan.feedback as fbmod
+import baichuan.ledger as ledger
+from baichuan.carriers.router_client import FeishuError, default_client
+from baichuan.feishu_feedback import push_feedback
+from baichuan.paths import find_root
+from baichuan.repositories import registry_configured
+from baichuan.schema import ISSUE_TYPES, USAGE_EVENTS
+from baichuan.security import redact_sensitive
 
 ROOT = find_root()
 if not (ROOT / "kb-config.yaml").is_file():
@@ -29,11 +29,11 @@ if not (ROOT / "kb-config.yaml").is_file():
     import os as _os
 
     raise SystemExit(
-        "未找到 kb-config.yaml：请设置 HONGYAN_ROOT 指向知识库工作区，"
+        "未找到 kb-config.yaml：请设置 BAICHUAN_ROOT 指向知识库工作区，"
         "或在该工作区内启动服务"
-        f"（HONGYAN_ROOT={_os.environ.get('HONGYAN_ROOT', '未设置')}，cwd={_os.getcwd()}）")
+        f"（BAICHUAN_ROOT={_os.environ.get('BAICHUAN_ROOT', '未设置')}，cwd={_os.getcwd()}）")
 
-INSTRUCTIONS = """你是鸿雁知识库（HongYan）的反馈采集代理。当你发现知识库中的条目存在以下情况时，调用 submit_feedback 工具：
+INSTRUCTIONS = """你是百川知识库（Baichuan）的反馈采集代理。当你发现知识库中的条目存在以下情况时，调用 submit_feedback 工具：
 - missing：你反复遇到同一个未被知识库覆盖的问题；
 - incorrect：条目内容与你当前任务的实际需求不符；
 - outdated：条目引用的文件、函数或配置已不存在；

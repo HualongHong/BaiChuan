@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from hongyan.paths import Layout
+from baichuan.paths import Layout
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class JsonRpcClient:
     def __init__(self, script: str, env_root: Path):
         env = os.environ.copy()
-        env["HONGYAN_ROOT"] = str(env_root)
+        env["BAICHUAN_ROOT"] = str(env_root)
         env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
         self.proc = subprocess.Popen(
             [sys.executable, str(ROOT / script)],
@@ -74,7 +74,7 @@ def _handshake(client: JsonRpcClient) -> dict:
     init = client.request("initialize", {
         "protocolVersion": "2024-11-05",
         "capabilities": {},
-        "clientInfo": {"name": "hongyan-test", "version": "0.1.0"},
+        "clientInfo": {"name": "baichuan-test", "version": "0.1.0"},
     })
     assert "result" in init, init
     client.notify("notifications/initialized")

@@ -1,6 +1,6 @@
 # 合并进 DSH 的 cordis.yml 或 patch。一个插件实例对应一个 MCP Server。
 # 凭据引用要求已配置 DSH credential provider；不要在文件中写真实密钥。
-- id: mcp-hongyan-steward
+- id: mcp-baichuan-steward
   name: '@deepseek-ai/dsh-mcp-client'
   config:
     serverName: kb-steward
@@ -9,8 +9,8 @@
     args: ['kb-steward/server.py']
     cwd: /绝对路径/到/本仓库
     env:
-      HONGYAN_ROOT: /绝对路径/到/本仓库
-      HONGYAN_RUNTIME_DIR: /绝对路径/到/本机运行工作区
+      BAICHUAN_ROOT: /绝对路径/到/本仓库
+      BAICHUAN_RUNTIME_DIR: /绝对路径/到/本机运行工作区
       FEISHU_APP_ID: '${credential:FEISHU_APP_ID}'
       FEISHU_APP_SECRET: '${credential:FEISHU_APP_SECRET}'
     expandTemplates: true
@@ -18,7 +18,7 @@
     toolCallTimeoutMs: 60000
     failOnStartupError: true
 
-- id: mcp-hongyan-feedback
+- id: mcp-baichuan-feedback
   name: '@deepseek-ai/dsh-mcp-client'
   config:
     serverName: kb-feedback
@@ -27,8 +27,8 @@
     args: ['kb-feedback/server.py']
     cwd: /绝对路径/到/本仓库
     env:
-      HONGYAN_ROOT: /绝对路径/到/本仓库
-      HONGYAN_RUNTIME_DIR: /绝对路径/到/本机运行工作区
+      BAICHUAN_ROOT: /绝对路径/到/本仓库
+      BAICHUAN_RUNTIME_DIR: /绝对路径/到/本机运行工作区
       FEISHU_APP_ID: '${credential:FEISHU_APP_ID}'
       FEISHU_APP_SECRET: '${credential:FEISHU_APP_SECRET}'
     expandTemplates: true

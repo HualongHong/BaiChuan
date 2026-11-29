@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hongyan import ledger
-from hongyan.candidates import pending_list, promote
-from hongyan.entries import read_entry
-from hongyan.paths import Layout
-from hongyan.triage import run_triage
+from baichuan import ledger
+from baichuan.candidates import pending_list, promote
+from baichuan.entries import read_entry
+from baichuan.paths import Layout
+from baichuan.triage import run_triage
 
 
 def _candidate_via_feedback(repo, make_feedback):
@@ -69,7 +69,7 @@ def test_pending_reads_ledger_once(repo, make_feedback, monkeypatch):
 
 
 def test_verify_entry_restores_stale(repo, make_entry):
-    from hongyan.scanners import stale
+    from baichuan.scanners import stale
 
     p = make_entry(title="待恢复", body="x", updated="2025-01-01",
                    eid="kb_000000000099")
@@ -78,7 +78,7 @@ def test_verify_entry_restores_stale(repo, make_entry):
     assert fm["lifecycle"] == "stale"
 
     # 通过 server 模块的 verify_entry（模块级 ROOT 指向 tmp repo 由 e2e 覆盖；这里直接函数级验证）
-    from hongyan.entries import bump_updated, write_entry
+    from baichuan.entries import bump_updated, write_entry
     fm["lifecycle"] = "active"
     bump_updated(fm)
     write_entry(p, fm, "x")
@@ -87,8 +87,8 @@ def test_verify_entry_restores_stale(repo, make_entry):
 
 
 def test_promote_requires_declared_domain(repo, make_feedback):
-    from hongyan.entries import write_entry
-    from hongyan.schema import new_id, today
+    from baichuan.entries import write_entry
+    from baichuan.schema import new_id, today
 
     bad = Layout(repo).candidates / "ghost" / "x.md"
     bad.parent.mkdir(parents=True, exist_ok=True)

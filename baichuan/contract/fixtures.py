@@ -77,7 +77,7 @@ def build_workspace(base: Path) -> Path:
     (ws / "kb-config.yaml").write_text(FIXTURE_KB_CONFIG, encoding="utf-8")
     (ws / "knowledge" / "domain" / "golden-fixture.md").write_text(FIXTURE_ENTRY, encoding="utf-8")
     # 预置一条 feedback（不经工具，保证 id/时间确定由 mask 归一）
-    from hongyan import feedback as fbmod
+    from baichuan import feedback as fbmod
 
     fbmod.write_feedback(ws, dict(FIXTURE_FEEDBACK))
     return ws
@@ -92,12 +92,12 @@ def load_server_module(name: str, path: Path) -> object:
 
 
 def load_servers(workspace: Path) -> dict:
-    """以 workspace 为 HONGYAN_ROOT 加载两个 server 模块（进程内仅此一套）。
+    """以 workspace 为 BAICHUAN_ROOT 加载两个 server 模块（进程内仅此一套）。
 
     环境变量在加载后即恢复原值，避免污染同进程其他测试/工具调用。
     """
-    previous = os.environ.get("HONGYAN_ROOT")
-    os.environ["HONGYAN_ROOT"] = str(workspace)
+    previous = os.environ.get("BAICHUAN_ROOT")
+    os.environ["BAICHUAN_ROOT"] = str(workspace)
     try:
         if str(REPO_ROOT) not in sys.path:
             sys.path.insert(0, str(REPO_ROOT))
@@ -105,9 +105,9 @@ def load_servers(workspace: Path) -> dict:
         feedback = load_server_module("kb_feedback_server", REPO_ROOT / "kb-feedback" / "server.py")
     finally:
         if previous is None:
-            os.environ.pop("HONGYAN_ROOT", None)
+            os.environ.pop("BAICHUAN_ROOT", None)
         else:
-            os.environ["HONGYAN_ROOT"] = previous
+            os.environ["BAICHUAN_ROOT"] = previous
     return {"kb-steward": steward, "kb-feedback": feedback}
 
 
@@ -164,9 +164,9 @@ def mask(text: str, workspace: Path, keep_ids: set[str] | frozenset[str] = froze
 
 def run_cases() -> dict:
     """构造工作区、真调用全部用例、返回 mask 后的基线结构。"""
-    from hongyan.contract import CONTRACT_VERSION
+    from baichuan.contract import CONTRACT_VERSION
 
-    with tempfile.TemporaryDirectory(prefix="hongyan-golden-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="baichuan-golden-") as tmp:
         base = Path(tmp)
         ws = build_workspace(base)
         servers = load_servers(ws)

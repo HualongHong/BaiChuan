@@ -1,7 +1,7 @@
 """运维引导专用的飞书直连客户端（**不属于插件运行时**，SPEC v2.2 §4.7）。
 
-hongyan 包、kb-steward、kb-feedback 运行时一律经 feishu_router（见
-hongyan/carriers/router_client.py）；本模块只保留给 scripts/live_*.py 这类
+baichuan 包、kb-steward、kb-feedback 运行时一律经 feishu_router（见
+baichuan/carriers/router_client.py）；本模块只保留给 scripts/live_*.py 这类
 引导/巡检脚本使用（建测试空间、验 token 等 router 未暴露的管理操作）。
 凭据纪律不变：只来自环境变量或 stdin 注入（scripts/live_inject.py），
 不进任何文件、日志与提交。

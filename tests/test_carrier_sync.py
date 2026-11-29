@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from hongyan.carriers import engine
-from hongyan.carriers.host import _guard, _hub_dir
-from hongyan.entries import read_entry, write_entry
+from baichuan.carriers import engine
+from baichuan.carriers.host import _guard, _hub_dir
+from baichuan.entries import read_entry, write_entry
 
 from conftest import WS_CONFIG, make_ws_entry as _entry  # noqa: N813
 
@@ -19,7 +19,7 @@ def _host_repo(tmp_path, name="hub", carriers=None):
     if carriers is None:
         carriers = {"kb_entry": "both", "ledger_state": "both"}
     return {"name": name, "role": "sync", "type": "host", "url": str(hub),
-            "space_id": "", "vault": "", "managed_dir": "HongYan",
+            "space_id": "", "vault": "", "managed_dir": "Baichuan",
             "enabled": True, "carriers": carriers, "authority": []}
 
 
@@ -125,7 +125,7 @@ def test_ledger_state_roundtrip(ws, tmp_path):
     res = engine.sync_repository(ws, repo, dry_run=False)
     ledger_rec = next(r for r in res["results"] if r["carrier"] == "ledger_state")
     assert ledger_rec["status"] == "ok" and ledger_rec["created"] == 1
-    hub_ledger = tmp_path / "hub" / ".hongyan-state" / "ledger.jsonl"
+    hub_ledger = tmp_path / "hub" / ".baichuan-state" / "ledger.jsonl"
     assert hub_ledger.is_file()
     # 远端改台账 → 拉回
     hub_ledger.write_text('{"entry_id": "kb_x", "event": "retained"}\n', encoding="utf-8")
@@ -138,7 +138,7 @@ def test_ledger_state_roundtrip(ws, tmp_path):
 def test_missing_driver_reports_failed(tmp_path):
     # table_record 对 host 无驱动实现：通配命中后明确报"不支持"（失败关闭）
     repo = {"name": "x", "role": "sync", "type": "host", "url": str(tmp_path / "h"),
-            "space_id": "", "vault": "", "managed_dir": "HongYan", "enabled": True,
+            "space_id": "", "vault": "", "managed_dir": "Baichuan", "enabled": True,
             "carriers": {"table_record": "push"}, "authority": []}
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -152,7 +152,7 @@ def test_missing_driver_reports_failed(tmp_path):
 def test_unregistered_platform_driver_reports_not_implemented(ws, tmp_path):
     # 清单类型与驱动注册表脱节（如未来新增 type 未配驱动）→ 标准"驱动未实现"
     repo = {"name": "x", "role": "sync", "type": "future_platform", "url": str(tmp_path / "o"),
-            "space_id": "", "vault": "", "managed_dir": "HongYan", "enabled": True,
+            "space_id": "", "vault": "", "managed_dir": "Baichuan", "enabled": True,
             "carriers": {"kb_entry": "push"}, "authority": []}
     res = engine.sync_repository(ws, repo, dry_run=False)
     assert res["failed"] == 1

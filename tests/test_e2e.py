@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from hongyan.entries import read_entry
-from hongyan.paths import Layout
-from hongyan.validate import main as validate_main
+from baichuan.entries import read_entry
+from baichuan.paths import Layout
+from baichuan.validate import main as validate_main
 
 SERVER = Path(__file__).resolve().parent.parent / "kb-steward" / "server.py"
 
@@ -155,7 +155,7 @@ def test_multi_repository_export_via_server(repo, steward, make_entry, monkeypat
         {"name": "mirror-a", "role": "sync", "type": "ima", "outbox": "outbox/mirror-a"},
         {"name": "mirror-b", "role": "sync", "type": "ima", "outbox": "outbox/mirror-b"},
     ]
-    monkeypatch.setenv("HONGYAN_KB_REPOSITORIES", json.dumps(repositories))
+    monkeypatch.setenv("BAICHUAN_KB_REPOSITORIES", json.dumps(repositories))
 
     dry = steward.kb_export("repositories", "push", True)
     assert '"status": "planned"' in dry
@@ -169,8 +169,8 @@ def test_multi_repository_export_via_server(repo, steward, make_entry, monkeypat
 
 
 def test_external_runtime_full_pipeline(repo, steward, make_feedback, monkeypatch, tmp_path):
-    runtime = tmp_path / "hongyan-runtime"
-    monkeypatch.setenv("HONGYAN_RUNTIME_DIR", str(runtime))
+    runtime = tmp_path / "baichuan-runtime"
+    monkeypatch.setenv("BAICHUAN_RUNTIME_DIR", str(runtime))
     lay = Layout(repo)
     monkeypatch.setattr(steward, "LAY", lay)
     make_feedback(issue_type="missing", scenario="python 外部工作区测试",

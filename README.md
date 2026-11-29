@@ -1,10 +1,10 @@
-# 鸿雁（HongYan）知识库治理与反馈技能套件
+# 百川（Baichuan）知识库治理与反馈技能套件
 
-鸿雁是一套「知识持续生长、治理机制稳定」的**分布式多团队协同知识系统**：Markdown + YAML frontmatter（kb-v1）条目经**载体化同步**流向飞书空间、Git 远端、真实主机（host）与 Obsidian Vault，通过一对 MCP 技能完成 **采集 → 甄别 → 确认 → 分发** 的全流程。**飞书是唯一经受控子集的通道**（SPEC v2.2）：当交流主仓库是飞书云平台时，wiki/docx 知识库、feedback、多维表格与群消息队列全部经 `feishu_router` 桥接（hongyan 进程不接触 app 凭据），实现多用户进度协同。
+百川是一套「知识持续生长、治理机制稳定」的**分布式多团队协同知识系统**：Markdown + YAML frontmatter（kb-v1）条目经**载体化同步**流向飞书空间、Git 远端、真实主机（host）与 Obsidian Vault，通过一对 MCP 技能完成 **采集 → 甄别 → 确认 → 分发** 的全流程。**飞书是唯一经受控子集的通道**（SPEC v2.2）：当交流主仓库是飞书云平台时，wiki/docx 知识库、feedback、多维表格与群消息队列全部经 `feishu_router` 桥接（baichuan 进程不接触 app 凭据），实现多用户进度协同。
 
 设计原则：**无中心**（不设团队 Hub，权威源是仓库本身，可实例化为飞书/GitHub/主机/Obsidian）、**载体类型动态化**（新平台 = 注册载体 + 驱动 + 声明，引擎核心零平台特判）、**契约驱动**（工具面冻结为 JSON + golden 基线 + 漂移检测）、**失败关闭**、**报告冲突不静默覆盖**、**删除不传播**。当前优先服务研究团队（飞书平台共享数据），机制与具体团队/平台无关，可被任何团队直接复用（三份团队模板见 `config/team*.example.yaml`）。
 
-**轻量应用本体**（`hongyan/ontology.py`）：SKOS 风格受控词表而非 OWL 推理机——feedback 五分类是概念体系（数据驱动、kb-config 可扩词），标签层级（`ontology.broader`）的传递闭包在加载期一次物化，运行时 O(1) 查找；triage 生成的候选自动继承祖先标签，为后续检索/分组/去重提供结构化语义。
+**轻量应用本体**（`baichuan/ontology.py`）：SKOS 风格受控词表而非 OWL 推理机——feedback 五分类是概念体系（数据驱动、kb-config 可扩词），标签层级（`ontology.broader`）的传递闭包在加载期一次物化，运行时 O(1) 查找；triage 生成的候选自动继承祖先标签，为后续检索/分组/去重提供结构化语义。
 
 ## 流水线（单一入口）
 
@@ -31,14 +31,14 @@
 
 ```bash
 bash scripts/bootstrap.sh          # 引导 pip 并安装 mcp/pyyaml/pytest（venv 优先，--user 回退）
-python3 -m pytest                  # 鸿雁本体测试（在仓库根目录运行）
-python3 -m hongyan.validate        # 校验 knowledge/ 与 candidates/ 条目
+python3 -m pytest                  # 百川本体测试（在仓库根目录运行）
+python3 -m baichuan.validate        # 校验 knowledge/ 与 candidates/ 条目
 ```
 
 三个组成部分的测试必须**在各自目录内独立运行**（测试目录均为平铺结构，合并运行会 conftest 互相遮蔽）：
 
 ```bash
-python3 -m pytest                      # 仓库根目录：鸿雁本体
+python3 -m pytest                      # 仓库根目录：百川本体
 cd routers/feishu_router && python3 -m pytest   # 飞书 Router（50 项；需 lark-oapi>=1.7.3）
 cd bridge && python3 -m pytest                  # 契约层（21 项，含 Router 一致性测试）
 ```
@@ -68,15 +68,15 @@ cd bridge && python3 -m pytest                  # 契约层（21 项，含 Route
 也可以命令行直接驱动（等价效果）：
 
 ```bash
-python3 -m hongyan.validate knowledge/ candidates/
-python3 -c "import sys; sys.path.insert(0,'.'); from hongyan.importers.git import import_git; print(import_git('.', '/path/to/old-kb-repo', dry_run=True))"
+python3 -m baichuan.validate knowledge/ candidates/
+python3 -c "import sys; sys.path.insert(0,'.'); from baichuan.importers.git import import_git; print(import_git('.', '/path/to/old-kb-repo', dry_run=True))"
 ```
 
 ## 飞书配置（SPEC v2.2）
 
 1. 在飞书开放平台创建企业自建应用，开通权限：`wiki:wiki`（知识空间读写）、`docx:document`（文档读写）、`wiki:node:update`（标题更新）、`drive:drive`（导入导出）；发布。
-2. **app 凭据只注入 feishu_router 进程**（`FEISHU_APP_ID` / `FEISHU_APP_SECRET`，经 stdin 或环境变量，不落盘）；hongyan/kb-steward/kb-feedback 进程不接触 app 凭据，只持 router 签发的 `FEISHU_ROUTER_ACCESS_KEY`（见 `.env.example`）。
-3. 在 `HONGYAN_KB_REPOSITORIES` 清单为飞书仓库填 `project_id`（router 注册表项目标识）；`space_id` 可选，缺省由 router 路由解析。feedback 存储在项目 wiki 空间的 `feedback（鸿雁）` 父节点下。
+2. **app 凭据只注入 feishu_router 进程**（`FEISHU_APP_ID` / `FEISHU_APP_SECRET`，经 stdin 或环境变量，不落盘）；baichuan/kb-steward/kb-feedback 进程不接触 app 凭据，只持 router 签发的 `FEISHU_ROUTER_ACCESS_KEY`（见 `.env.example`）。
+3. 在 `BAICHUAN_KB_REPOSITORIES` 清单为飞书仓库填 `project_id`（router 注册表项目标识）；`space_id` 可选，缺省由 router 路由解析。feedback 存储在项目 wiki 空间的 `feedback（百川）` 父节点下。
 4. 未配置飞书仓库时，推送/拉取/导出会明确提示并跳过，不影响本地治理流程。
 
 密钥只通过环境变量注入，不要写入 `kb-config.yaml` 或 MCP 配置模板。`.env`、常见私钥文件、本地 MCP 配置、`feedback-inbox/` 与 `connectors/*/inbox/` 的暂存内容均已加入 `.gitignore`；裁决队列也不会复制反馈的 `raw_context` 原文。
@@ -97,7 +97,7 @@ python3 -c "import sys; sys.path.insert(0,'.'); from hongyan.importers.git impor
 
 ```bash
 # 旧 git 仓库（本地路径或 https URL）
-python3 -m hongyan.importers.git  # 或编程调用 import_git(root, source, dry_run=False)
+python3 -m baichuan.importers.git  # 或编程调用 import_git(root, source, dry_run=False)
 # 飞书 / ima 导出文件先投递到 connectors/{feishu,ima}/inbox/ 再导入
 ```
 
@@ -110,7 +110,7 @@ python3 -m hongyan.importers.git  # 或编程调用 import_git(root, source, dry
 在本机环境参数文件中设置工作区入口：
 
 ```bash
-HONGYAN_RUNTIME_DIR=/absolute/path/to/HongYan-runtime
+BAICHUAN_RUNTIME_DIR=/absolute/path/to/Baichuan-runtime
 ```
 
 该变量与 API 参数一起放在仓库外的环境文件中，再由 MCP 客户端或 shell 加载。相对路径按套件根目录解析；不设置时兼容旧行为，使用套件根目录。外部工作区首次执行自动治理时会初始化独立的本地 Git 仓库并保存现有数据，用于 `pre-steward-*` 快照，不会自动推送。
@@ -121,23 +121,23 @@ HONGYAN_RUNTIME_DIR=/absolute/path/to/HongYan-runtime
 
 ```bash
 OBSIDIAN_VAULT_PATH=/absolute/path/to/Obsidian-Vault
-OBSIDIAN_MANAGED_DIR=HongYan
+OBSIDIAN_MANAGED_DIR=Baichuan
 ```
 
 ```text
 kb_export(target="obsidian", dry_run=true)          # 预览同步
-kb_export(target="obsidian", dry_run=false)         # 写入 Vault/HongYan/
+kb_export(target="obsidian", dry_run=false)         # 写入 Vault/Baichuan/
 kb_import(source="obsidian", dry_run=true)          # 预览既有笔记导入
 kb_import(source="obsidian", dry_run=false)         # 转为 feedback，等待治理与人工确认
 ```
 
 Obsidian 使用原生 Markdown + YAML frontmatter，无需安装插件。同步只管理专属目录，不修改 `.obsidian`、其他笔记或目标仓库外的文件；未登记或手工修改后的同名文件会报告冲突，不直接覆盖。导入会跳过 `.obsidian`、`.git`、`.trash`、符号链接及专属同步目录，避免循环导入。
 
-多仓库清单可添加 `{"name":"local","role":"sync","type":"obsidian","vault":"/absolute/path/to/Vault","managed_dir":"HongYan"}`。
+多仓库清单可添加 `{"name":"local","role":"sync","type":"obsidian","vault":"/absolute/path/to/Vault","managed_dir":"Baichuan"}`。
 
 ## 多仓库同步
 
-在进程环境中设置 `HONGYAN_KB_REPOSITORIES`（格式见 `.env.example`），清单必须包含一个 `primary` 和至少一个 `sync`，支持飞书、Git、真实主机（host）、ima、Obsidian 与 bitable（经 feishu_router）目标。
+在进程环境中设置 `BAICHUAN_KB_REPOSITORIES`（格式见 `.env.example`），清单必须包含一个 `primary` 和至少一个 `sync`，支持飞书、Git、真实主机（host）、ima、Obsidian 与 bitable（经 feishu_router）目标。
 
 **双轨语义**：仓库显式声明 `carriers` 时走载体引擎（三向哈希冲突检测、push/pull/both、ledger_state 台账同步）；未声明时保持 v1 单向导出行为（兼容旧配置）。
 
@@ -156,7 +156,7 @@ kb_export(target="repositories", dry_run=false)  # 实际同步
 - `hosts`：多主机节点登记（owner/replica，双 owner 报告不自动选主）；
 - `repositories`：团队视角的载体/权威矩阵；`policy.conflict: report-only`（不做自动合并）。
 
-多用户进度协同经 feishu_router 消息队列：群消息 `pending → processing → done/failed` 原子认领，`kb_import(source="router_queue")` 消费为 feedback（`channel=router_queue`，透传 `assigned_to`/`claimed_by`），`feedback_query` 按渠道/认领人查询。启动对齐用 `hongyan.node.node_bootstrap()`（dry-run 先行）。
+多用户进度协同经 feishu_router 消息队列：群消息 `pending → processing → done/failed` 原子认领，`kb_import(source="router_queue")` 消费为 feedback（`channel=router_queue`，透传 `assigned_to`/`claimed_by`），`feedback_query` 按渠道/认领人查询。启动对齐用 `baichuan.node.node_bootstrap()`（dry-run 先行）。
 
 ## 目录结构
 
@@ -164,7 +164,7 @@ kb_export(target="repositories", dry_run=false)  # 实际同步
 kb-config.yaml            # 领域/阈值/飞书配置（新增知识库只改这里）
 kb-steward/               # 治理技能（SKILL.md + stdio MCP server）
 kb-feedback/              # 采集技能（SKILL.md + stdio MCP server）
-hongyan/                  # 共享 Python 包（schema/triage/scanners/importers/exporters/feishu...）
+baichuan/                  # 共享 Python 包（schema/triage/scanners/importers/exporters/feishu...）
   carriers/             # 载体层：注册表、三向哈希引擎、host/git/feishu/obsidian/ima/bitable 驱动
   contract/             # 工具面契约（tools/errors/config JSON + golden 基线 + 再生器）
   team.py               # team.yaml 团队配置加载与校验
@@ -180,7 +180,7 @@ connectors/README.md      # 连接器操作说明
 mcp-config-examples/      # 三客户端 MCP 配置模板
 tests/                    # pytest 测试与端到端冒烟
 
-# 以下目录由 HONGYAN_RUNTIME_DIR 指定并在本机按需创建，不属于套件提交：
+# 以下目录由 BAICHUAN_RUNTIME_DIR 指定并在本机按需创建，不属于套件提交：
 knowledge/<domain>/       # 活跃知识库（唯一经人类确认后由 steward 写入）
 candidates/               # 甄别产出的候选（等待人工确认）
 review-queue/             # 冲突/语义近似/含糊反馈的裁决队列
@@ -209,7 +209,7 @@ source: "manual | feedback | import"
 ---
 ```
 
-校验：`python3 -m hongyan.validate [路径]`。字段表与 `kb-steward/SKILL.md`、校验器源码完全一致。
+校验：`python3 -m baichuan.validate [路径]`。字段表与 `kb-steward/SKILL.md`、校验器源码完全一致。
 
 ## 部署侧需决定的事项（来自规划书 §7 的落位）
 
@@ -225,4 +225,4 @@ source: "manual | feedback | import"
 
 ## 许可证
 
-鸿雁套件整体采用 [MIT License](LICENSE)，授权范围包括源代码、技能、配置模板、文档、测试数据与测试案例。复制、修改或分发时，请保留根目录 `LICENSE` 中的版权及许可声明。
+百川套件整体采用 [MIT License](LICENSE)，授权范围包括源代码、技能、配置模板、文档、测试数据与测试案例。复制、修改或分发时，请保留根目录 `LICENSE` 中的版权及许可声明。

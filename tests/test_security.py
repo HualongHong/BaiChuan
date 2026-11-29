@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hongyan.repositories import parse_repositories
-from hongyan.security import redact_sensitive
+from baichuan.repositories import parse_repositories
+from baichuan.security import redact_sensitive
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -22,7 +22,7 @@ def test_redact_sensitive_removes_common_secrets_and_contact_details():
         "phone": "13812345678",
     }
     text = (
-        f"HONGYAN_MODEL_API_KEY={secrets['api_key']}\n"
+        f"BAICHUAN_MODEL_API_KEY={secrets['api_key']}\n"
         f"FEISHU_APP_SECRET={secrets['app_secret']}\n"
         f"FEISHU_TENANT_ACCESS_TOKEN={secrets['tenant_token']}\n"
         f"token: {secrets['token']}\nAuthorization: Bearer {secrets['bearer']}\n{secrets['common']}\n"
@@ -55,14 +55,14 @@ def test_environment_examples_have_valid_multi_repository_registry():
             if line and not line.startswith("#"):
                 key, _, value = line.partition("=")
                 values[key] = value.strip().strip("'")
-        repositories = json.loads(values["HONGYAN_KB_REPOSITORIES"])
+        repositories = json.loads(values["BAICHUAN_KB_REPOSITORIES"])
         assert sum(repo["role"] == "primary" for repo in repositories) == 1
         assert any(repo["role"] == "sync" for repo in repositories)
         assert len({repo["name"] for repo in repositories}) == len(repositories)
 
         if relative.startswith("config/"):
             parse_repositories(repositories)
-            assert values["HONGYAN_MODEL_API_KEY"].endswith("not-valid")
+            assert values["BAICHUAN_MODEL_API_KEY"].endswith("not-valid")
             # SPEC v2.2：app 凭据已退出插件侧，开发样例只放 router 调用方密钥
             assert values["FEISHU_ROUTER_ACCESS_KEY"].endswith("not-valid")
             assert all(".invalid" in repo["url"] for repo in repositories)

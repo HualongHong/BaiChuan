@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from hongyan.repositories import load_repositories, parse_repositories
+from baichuan.repositories import load_repositories, parse_repositories
 
 
 def _registry() -> list[dict]:
@@ -20,7 +20,7 @@ def _registry() -> list[dict]:
 
 
 def test_load_repositories_from_environment():
-    env = {"HONGYAN_KB_REPOSITORIES": json.dumps(_registry()),
+    env = {"BAICHUAN_KB_REPOSITORIES": json.dumps(_registry()),
            "FEISHU_ROUTER_ACCESS_KEY": "test-key"}
     repositories = load_repositories(env)
     assert [repo["name"] for repo in repositories] == ["main", "mirror", "archive"]

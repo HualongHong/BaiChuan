@@ -1,8 +1,8 @@
 """git 平台驱动：Git 远端/裸路径为 Hub 的载体交换（kb_entry + ledger_state）。
 
-远端布局：仓库根下 knowledge/<domain>/*.md 与 .hongyan-state/ledger.jsonl。
+远端布局：仓库根下 knowledge/<domain>/*.md 与 .baichuan-state/ledger.jsonl。
 本地路径或 file:// 直接读写（免克隆）；http(s) 每次操作浅克隆。
-提交身份取 HONGYAN_GIT_AUTHOR_NAME / HONGYAN_GIT_AUTHOR_EMAIL（缺省公共占位）。
+提交身份取 BAICHUAN_GIT_AUTHOR_NAME / BAICHUAN_GIT_AUTHOR_EMAIL（缺省公共占位）。
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from . import kb_entry_local, ledger_local
 from .base import canonical_hash
 
 KNOWLEDGE_DIR = "knowledge"
-STATE_DIR = ".hongyan-state"
+STATE_DIR = ".baichuan-state"
 
 
 def _local_git_dir(repository: dict) -> Path | None:
@@ -38,8 +38,8 @@ def _git(args: list[str], cwd: Path) -> str:
 
 
 def _identity() -> list[str]:
-    name = os.environ.get("HONGYAN_GIT_AUTHOR_NAME", "").strip() or "HongYan Sync"
-    email = os.environ.get("HONGYAN_GIT_AUTHOR_EMAIL", "").strip() or "hongyan-sync@example.invalid"
+    name = os.environ.get("BAICHUAN_GIT_AUTHOR_NAME", "").strip() or "Baichuan Sync"
+    email = os.environ.get("BAICHUAN_GIT_AUTHOR_EMAIL", "").strip() or "baichuan-sync@example.invalid"
     return ["-c", f"user.name={name}", "-c", f"user.email={email}"]
 
 
@@ -102,7 +102,7 @@ class GitDriver:
         if base is not None:
             _ensure_local_repo(base)
             return self._remote_from(base, carrier)
-        with tempfile.TemporaryDirectory(prefix="hongyan-git-ro-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="baichuan-git-ro-") as tmp:
             work = Path(tmp) / "repo"
             _git(["clone", "--depth", "1", repository["url"], str(work)], cwd=Path(tmp))
             return self._remote_from(work, carrier)
@@ -124,14 +124,14 @@ class GitDriver:
         if carrier == "kb_entry":
             if base is not None:
                 return self._fetch_entry(base, key)
-            with tempfile.TemporaryDirectory(prefix="hongyan-git-ro-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="baichuan-git-ro-") as tmp:
                 work = Path(tmp) / "repo"
                 _git(["clone", "--depth", "1", repository["url"], str(work)], cwd=Path(tmp))
                 return self._fetch_entry(work, key)
         if carrier == "ledger_state":
             base2 = base
             if base2 is None:
-                with tempfile.TemporaryDirectory(prefix="hongyan-git-ro-") as tmp:
+                with tempfile.TemporaryDirectory(prefix="baichuan-git-ro-") as tmp:
                     work = Path(tmp) / "repo"
                     _git(["clone", "--depth", "1", repository["url"], str(work)], cwd=Path(tmp))
                     return self._fetch_ledger(work)
@@ -192,10 +192,10 @@ class GitDriver:
             _ensure_local_repo(base)
             action = self._write_one(base, root, key, canonical, dry_run)
             if not dry_run and action in ("created", "updated"):
-                _commit_push(base, None, f"hongyan sync: {key}", remote=None)
+                _commit_push(base, None, f"baichuan sync: {key}", remote=None)
             return action
         # http(s)：浅克隆 → 写 → 提交 → 推送
-        with tempfile.TemporaryDirectory(prefix="hongyan-git-rw-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="baichuan-git-rw-") as tmp:
             work = Path(tmp) / "repo"
             _git(["clone", "--depth", "1", repository["url"], str(work)], cwd=Path(tmp))
             branch = str(repository.get("branch") or "").strip() or None
@@ -206,7 +206,7 @@ class GitDriver:
                     ["checkout", "-q", "-B", branch], cwd=work)
             action = self._write_one(work, root, key, canonical, dry_run)
             if not dry_run and action in ("created", "updated"):
-                _commit_push(work, branch, f"hongyan sync: {key}", remote="origin")
+                _commit_push(work, branch, f"baichuan sync: {key}", remote="origin")
             return action
 
     def push_many(self, root, repository: dict, carrier: str,
@@ -234,9 +234,9 @@ class GitDriver:
             apply(base)
             if not dry_run and any(o in ("created", "updated") for o in outcomes.values()):
                 _commit_push(base, None,
-                             f"hongyan sync: {len(outcomes)} kb_entries", remote=None)
+                             f"baichuan sync: {len(outcomes)} kb_entries", remote=None)
             return outcomes, errors
-        with tempfile.TemporaryDirectory(prefix="hongyan-git-rw-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="baichuan-git-rw-") as tmp:
             work = Path(tmp) / "repo"
             _git(["clone", "--depth", "1", repository["url"], str(work)], cwd=Path(tmp))
             branch = str(repository.get("branch") or "").strip() or None
@@ -248,7 +248,7 @@ class GitDriver:
             apply(work)
             if not dry_run and any(o in ("created", "updated") for o in outcomes.values()):
                 _commit_push(work, branch,
-                             f"hongyan sync: {len(outcomes)} kb_entries", remote="origin")
+                             f"baichuan sync: {len(outcomes)} kb_entries", remote="origin")
             return outcomes, errors
 
     def pull_many(self, root, repository: dict, carrier: str, keys: list[str],
@@ -272,7 +272,7 @@ class GitDriver:
         if base is not None:
             apply(base)
             return outcomes, errors
-        with tempfile.TemporaryDirectory(prefix="hongyan-git-ro-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="baichuan-git-ro-") as tmp:
             work = Path(tmp) / "repo"
             _git(["clone", "--depth", "1", repository["url"], str(work)], cwd=Path(tmp))
             apply(work)
@@ -310,5 +310,5 @@ class GitDriver:
         if not dry_run:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
-            _commit_push(base, None, "hongyan sync: ledger_state", remote=None)
+            _commit_push(base, None, "baichuan sync: ledger_state", remote=None)
         return "updated" if existed else "created"

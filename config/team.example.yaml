@@ -1,5 +1,5 @@
 # 团队配置模板（team.yaml）：多用户协同的用户/角色/密钥引用登记。
-# 真实副本放运行工作区（HONGYAN_RUNTIME_DIR/team.yaml），不入 git；
+# 真实副本放运行工作区（BAICHUAN_RUNTIME_DIR/team.yaml），不入 git；
 # 用户密钥只登记环境变量名（key_env），值由各自客户端注入，绝不写入本文件。
 
 schema_version: "team-v1"
@@ -24,7 +24,7 @@ hosts: []
 #    role: "owner"            # owner | replica
 #    repositories: ["hub", "mirror"]
 
-# 团队视角的仓库角色矩阵（与 HONGYAN_KB_REPOSITORIES 清单配合使用；
+# 团队视角的仓库角色矩阵（与 BAICHUAN_KB_REPOSITORIES 清单配合使用；
 # 此处声明各仓库承载的载体与权威关系，便于跨团队复用时整组替换）。
 repositories: []
 #  - name: "hub"

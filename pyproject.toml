@@ -1,7 +1,7 @@
 [project]
-name = "hongyan-kb"
+name = "baichuan-kb"
 version = "0.1.0"
-description = "鸿雁（HongYan）知识库治理与反馈技能套件"
+description = "百川（Baichuan）知识库治理与反馈技能套件"
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = ["mcp>=1.8,<2", "pyyaml>=6.0"]
@@ -14,7 +14,7 @@ router = ["mcp>=1.28,<2", "lark-oapi>=1.7.3", "httpx>=0.27", "uvicorn>=0.30", "s
 bridge = ["mcp>=1.28,<2"]
 
 [tool.pytest.ini_options]
-# 只收鸿雁本体测试；router 与 bridge 是冻结的子项目，测试在其目录内独立跑
+# 只收百川本体测试；router 与 bridge 是冻结的子项目，测试在其目录内独立跑
 # （见 README「运行测试」），避免平铺 conftest 互相遮蔽。
 testpaths = ["tests"]
 addopts = "-q"

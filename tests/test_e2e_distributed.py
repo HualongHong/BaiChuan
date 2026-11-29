@@ -11,12 +11,12 @@ import subprocess
 import yaml
 
 from conftest import FakeRouterClient
-from hongyan import feedback as fbmod
-from hongyan.carriers import engine
-from hongyan.feishu_queue import consume_router_queue
-from hongyan.node import node_bootstrap
-from hongyan.repositories import parse_repositories
-from hongyan.team import load_team, validate_team
+from baichuan import feedback as fbmod
+from baichuan.carriers import engine
+from baichuan.feishu_queue import consume_router_queue
+from baichuan.node import node_bootstrap
+from baichuan.repositories import parse_repositories
+from baichuan.team import load_team, validate_team
 
 from test_bitable_queue import FakePort
 
@@ -98,7 +98,7 @@ def test_research_team_config_end_to_end_dry_run(ws, tmp_path):
     assert feedbacks[0]["assigned_to"] == "成员占位"
 
     # 3) 反馈经治理入口可见（triage 消费同一 inbox）
-    from hongyan.triage import run_triage
+    from baichuan.triage import run_triage
 
     triage_result = run_triage(ws, dry_run=True)
     assert triage_result.get("generated", triage_result)  # 结构随实现，只断言可执行

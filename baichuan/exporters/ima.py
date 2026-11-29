@@ -13,7 +13,7 @@ from ..entries import iter_entries, read_entry, rel
 from ..paths import Layout
 from ..security import redact_sensitive
 
-RUNBOOK = """# ima 导入 Runbook（HongYan 导出包）
+RUNBOOK = """# ima 导入 Runbook（Baichuan 导出包）
 
 本目录由 `kb_export(target=ima)` 生成，内容为 Git 主库 knowledge/ 的脱敏 Markdown 副本
 （保留 YAML frontmatter，目录结构 = domain 路径）。

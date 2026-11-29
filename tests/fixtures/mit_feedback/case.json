@@ -1,10 +1,10 @@
 {
   "case_id": "self-authored-csv-empty-001",
-  "provenance": "完全为 HongYan 测试编写的虚构数据，不来源于第三方作品，不包含个人信息或真实项目数据。",
+  "provenance": "完全为 Baichuan 测试编写的虚构数据，不来源于第三方作品，不包含个人信息或真实项目数据。",
   "license": {
     "spdx_id": "MIT",
     "file": "LICENSE",
-    "copyright": "2026 HongYan contributors"
+    "copyright": "2026 Baichuan contributors"
   },
   "feedback": {
     "feedback_id": "fb_202611150001",

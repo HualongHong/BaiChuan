@@ -1,11 +1,11 @@
 """存量知识导入器：git / feishu inbox / ima inbox → feedback 记录。"""
 from __future__ import annotations
 
-from hongyan import feedback as fbmod
-from hongyan.importers import content_feedback_id
-from hongyan.importers.feishu_import import import_feishu
-from hongyan.importers.git import import_git
-from hongyan.importers.ima_import import import_ima
+from baichuan import feedback as fbmod
+from baichuan.importers import content_feedback_id
+from baichuan.importers.feishu_import import import_feishu
+from baichuan.importers.git import import_git
+from baichuan.importers.ima_import import import_ima
 
 
 def test_import_git_dry_run_and_apply(repo, tmp_path):

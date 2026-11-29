@@ -21,7 +21,7 @@ def import_obsidian(root: str | Path, vault_dir: str | Path | None = None,
     search = (vault / subdir).resolve()
     if not search.is_relative_to(vault) or not search.is_dir():
         raise ValueError("Obsidian 导入子目录越出 Vault 或不存在")
-    managed_value = managed_dir or os.environ.get("OBSIDIAN_MANAGED_DIR", "HongYan")
+    managed_value = managed_dir or os.environ.get("OBSIDIAN_MANAGED_DIR", "Baichuan")
     managed = (vault / managed_value).resolve()
 
     files: list[tuple[str, str]] = []

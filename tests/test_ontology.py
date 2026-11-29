@@ -1,11 +1,11 @@
-"""轻量应用本体（hongyan/ontology.py）：SKOS 词表、闭包物化、分类一致性。
+"""轻量应用本体（baichuan/ontology.py）：SKOS 词表、闭包物化、分类一致性。
 
 选型见模块 docstring：SKOS（非 OWL）+ 加载期闭包物化，运行时零推理成本。
 """
 from __future__ import annotations
 
-from hongyan import feishu_feedback, feishu_queue
-from hongyan.ontology import ISSUE_TYPES, Ontology, classify_feedback
+from baichuan import feishu_feedback, feishu_queue
+from baichuan.ontology import ISSUE_TYPES, Ontology, classify_feedback
 
 
 # ----------------------------------------------------------------------
@@ -36,7 +36,7 @@ def test_issue_types_match_contract_set():
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    errors = json.loads((root / "hongyan" / "contract" / "errors.json").read_text(encoding="utf-8"))
+    errors = json.loads((root / "baichuan" / "contract" / "errors.json").read_text(encoding="utf-8"))
     assert set(ISSUE_TYPES) == set(errors["enums"]["issue_type"])
 
 
@@ -94,8 +94,8 @@ def test_from_config_empty_is_default_scheme():
 # ----------------------------------------------------------------------
 
 def test_triage_candidate_tags_include_ancestors(repo, make_feedback):
-    from hongyan.entries import read_entry
-    from hongyan.triage import run_triage
+    from baichuan.entries import read_entry
+    from baichuan.triage import run_triage
 
     make_feedback(scenario="python 函数报错缺少示例")
     run_triage(repo, dry_run=False)
@@ -134,7 +134,7 @@ def test_merge_appends_without_overriding():
 
 
 def test_load_workspace_merges_yaml_and_kb_config(repo):
-    from hongyan.ontology import load
+    from baichuan.ontology import load
 
     onto = load(repo)
     # ontology.yaml（仓库根）：bug -> debugging；kb-config 无 ontology 节
@@ -144,7 +144,7 @@ def test_load_workspace_merges_yaml_and_kb_config(repo):
 
 
 def test_load_workspace_kb_config_override(tmp_path):
-    from hongyan.ontology import load
+    from baichuan.ontology import load
 
     (tmp_path / "kb-config.yaml").write_text(
         "schema_version: kb-v1\n"
@@ -173,8 +173,8 @@ def test_gap_concepts_empty_when_covered():
 
 
 def test_triage_missing_feedback_records_gap(repo, make_feedback):
-    from hongyan.entries import read_entry
-    from hongyan.triage import run_triage
+    from baichuan.entries import read_entry
+    from baichuan.triage import run_triage
 
     make_feedback(issue="missing", scenario="python 函数报错缺少示例")
     run_triage(repo, dry_run=False)

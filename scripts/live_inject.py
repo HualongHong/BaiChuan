@@ -8,7 +8,7 @@ stdin 为一行 JSON 对象，键值均为字符串（通常由远端的 Windows
 经 ssh 管道直接传入，本机没有任何文件环节）：
     {"FEISHU_APP_ID": "cli_...", "FEISHU_APP_SECRET": "...", ...}
 
-未给出命令时默认执行 `python3 scripts/live_check.py`（鸿雁侧飞书实机联调）。
+未给出命令时默认执行 `python3 scripts/live_check.py`（百川侧飞书实机联调）。
 
 保障（防御目标：磁盘持久化与跨用户可见性；同用户内存检视不在防御范围）：
 - 凭据只存在于本进程与子进程内存（环境变量），不创建或修改任何文件；
@@ -49,12 +49,12 @@ def private_dir(strict: bool = False) -> tuple[str, bool]:
     strict=True 时拒绝回退，直接退出。
     """
     if os.path.isdir("/dev/shm"):
-        return os.path.join("/dev/shm", f"hongyan-live-{os.getpid()}"), True
+        return os.path.join("/dev/shm", f"baichuan-live-{os.getpid()}"), True
     if strict:
         raise SystemExit("[live_inject] 本平台无 /dev/shm，--strict 拒绝回退到磁盘临时目录")
     import tempfile
 
-    return tempfile.mkdtemp(prefix=f"hongyan-live-{os.getpid()}-"), False
+    return tempfile.mkdtemp(prefix=f"baichuan-live-{os.getpid()}-"), False
 
 
 def _load_secrets() -> dict[str, str]:
@@ -126,7 +126,7 @@ def main() -> int:
     env["XDG_CACHE_HOME"] = shm
     env["XDG_CONFIG_HOME"] = shm
     env["XDG_DATA_HOME"] = shm
-    env["HONGYAN_LIVE_INJECTED"] = "1"
+    env["BAICHUAN_LIVE_INJECTED"] = "1"
 
     print(f"[live_inject] 注入 {len(secrets)} 个变量 -> {' '.join(cmd)}", file=sys.stderr)
     # 此后本进程不再需要明文，尽早释放引用

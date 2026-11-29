@@ -10,7 +10,7 @@ import pytest
 import sys as _sys; from pathlib import Path as _P
 _sys.path.insert(0, str(_P(__file__).resolve().parent.parent / "scripts"))
 from feishu_admin import FeishuClient, FeishuError
-from hongyan.feishu_feedback import pull_feedback, push_feedback
+from baichuan.feishu_feedback import pull_feedback, push_feedback
 
 def test_tenant_token_from_environment_skips_auth_request(monkeypatch):
     from conftest import FakeFeishu
@@ -36,14 +36,14 @@ def test_wiki_create_and_list_spaces():
         return {"status": 200,
                 "json": {"code": 0,
                          "data": {"items": [{"space_id": "sp_test",
-                                             "name": "鸿雁测试空间 HongYan-Test"}],
+                                             "name": "百川测试空间 Baichuan-Test"}],
                                   "has_more": False}}}
 
     client = FeishuClient(app_id="a", app_secret="b", transport=fake)
-    created = client.wiki_create_space("鸿雁测试空间 HongYan-Test", "测试专用")
+    created = client.wiki_create_space("百川测试空间 Baichuan-Test", "测试专用")
     assert created["space"]["space_id"] == "sp_test"
     assert calls[1][0] == "POST" and calls[1][1].endswith("/wiki/v2/spaces")
-    assert calls[1][2]["name"] == "鸿雁测试空间 HongYan-Test"
+    assert calls[1][2]["name"] == "百川测试空间 Baichuan-Test"
 
     spaces = client.wiki_list_spaces()
     assert spaces[0]["space_id"] == "sp_test"

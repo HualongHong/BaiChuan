@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import json
 
-from hongyan import feedback as fbmod
-from hongyan.config import load_config
-from hongyan.entries import read_entry, write_entry
-from hongyan.exporters.feishu_kb import OFFLINE_PREFIX, export_kb
-from hongyan.exporters.ima import export_ima
-from hongyan.paths import Layout
+from baichuan import feedback as fbmod
+from baichuan.config import load_config
+from baichuan.entries import read_entry, write_entry
+from baichuan.exporters.feishu_kb import OFFLINE_PREFIX, export_kb
+from baichuan.exporters.ima import export_ima
+from baichuan.paths import Layout
 
 
 def test_ima_export_only_knowledge(repo, make_entry, make_feedback):

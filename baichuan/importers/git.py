@@ -18,7 +18,7 @@ def collect(source: str, subdir: str = "") -> list[tuple[str, str]]:
     """返回 [(source_ref, markdown 文本)]。"""
     tmp: tempfile.TemporaryDirectory | None = None
     if _looks_like_url(source):
-        tmp = tempfile.TemporaryDirectory(prefix="hongyan-import-")
+        tmp = tempfile.TemporaryDirectory(prefix="baichuan-import-")
         subprocess.run(["git", "clone", "--depth", "1", source, tmp.name],
                        check=True, capture_output=True, text=True)
         base = Path(tmp.name)

@@ -33,7 +33,7 @@ def export_git(root: str | Path, repository: dict, dry_run: bool = True) -> dict
     if dry_run:
         return summary
 
-    with tempfile.TemporaryDirectory(prefix="hongyan-git-sync-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="baichuan-git-sync-") as tmp:
         work = Path(tmp) / "repo"
         branch = str(repository.get("branch") or "").strip()
         _run(["git", "clone", "--depth", "1", repository["url"], str(work)])
@@ -68,13 +68,13 @@ def export_git(root: str | Path, repository: dict, dry_run: bool = True) -> dict
             summary["status"] = "unchanged"
             return summary
 
-        author_name = os.environ.get("HONGYAN_GIT_AUTHOR_NAME", "HongYan Sync")
+        author_name = os.environ.get("BAICHUAN_GIT_AUTHOR_NAME", "Baichuan Sync")
         author_email = os.environ.get(
-            "HONGYAN_GIT_AUTHOR_EMAIL", "hongyan-sync@users.noreply.github.com")
+            "BAICHUAN_GIT_AUTHOR_EMAIL", "baichuan-sync@users.noreply.github.com")
         _run(["git", "config", "user.name", author_name], cwd=work)
         _run(["git", "config", "user.email", author_email], cwd=work)
         _run(["git", "add", "--", "knowledge"], cwd=work)
-        _run(["git", "commit", "-m", "chore: sync knowledge from HongYan"], cwd=work)
+        _run(["git", "commit", "-m", "chore: sync knowledge from Baichuan"], cwd=work)
         commit = _run(["git", "rev-parse", "HEAD"], cwd=work)
         _run(["git", "push", "origin", f"HEAD:{branch}"], cwd=work)
         summary.update({"status": "synchronized", "commit": commit})

@@ -5,8 +5,8 @@ import subprocess
 
 import yaml
 
-from hongyan.entries import read_entry, write_entry
-from hongyan.node import check_hosts, node_bootstrap
+from baichuan.entries import read_entry, write_entry
+from baichuan.node import check_hosts, node_bootstrap
 
 from conftest import WS_CONFIG, make_ws_entry
 

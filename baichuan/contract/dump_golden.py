@@ -1,9 +1,9 @@
 """真调全部契约用例，冻结/校验 golden 基线。
 
 用法：
-  python3 -m hongyan.contract.dump_golden            # 再生并 diff cases/golden.json
-  python3 -m hongyan.contract.dump_golden --freeze   # 首次冻结 golden.json
-  python3 -m hongyan.contract.dump_golden --stdout   # 只打印基线（JSON）
+  python3 -m baichuan.contract.dump_golden            # 再生并 diff cases/golden.json
+  python3 -m baichuan.contract.dump_golden --freeze   # 首次冻结 golden.json
+  python3 -m baichuan.contract.dump_golden --stdout   # 只打印基线（JSON）
 
 退出码：0 = 无漂移；1 = 漂移或错误。
 """
@@ -14,8 +14,8 @@ import json
 import sys
 from pathlib import Path
 
-from hongyan.contract import CASES_DIR, load_golden
-from hongyan.contract.fixtures import run_cases
+from baichuan.contract import CASES_DIR, load_golden
+from baichuan.contract.fixtures import run_cases
 
 GOLDEN = CASES_DIR / "golden.json"
 

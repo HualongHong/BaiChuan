@@ -8,7 +8,7 @@ from pathlib import Path
 from ..entries import iter_entries, rel
 from ..security import redact_sensitive
 
-MANIFEST = ".hongyan-manifest.json"
+MANIFEST = ".baichuan-manifest.json"
 
 
 def _hash(text: str) -> str:
@@ -43,14 +43,14 @@ def _load_manifest(path: Path) -> dict[str, str]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
-        raise ValueError("Obsidian 同步清单损坏，请检查 .hongyan-manifest.json") from e
+        raise ValueError("Obsidian 同步清单损坏，请检查 .baichuan-manifest.json") from e
     files = data.get("files")
     if not isinstance(files, dict):
         raise ValueError("Obsidian 同步清单缺少 files 对象")
     return {str(key): str(value) for key, value in files.items()}
 
 
-def export_obsidian(root: str | Path, vault: str | Path, managed_dir: str | Path = "HongYan",
+def export_obsidian(root: str | Path, vault: str | Path, managed_dir: str | Path = "Baichuan",
                     dry_run: bool = True) -> dict:
     """同步 knowledge/；未登记或已手工修改的同名文件进入 conflicts，不覆盖。"""
     _vault, managed, relative_dir = _layout(vault, managed_dir)
@@ -79,7 +79,7 @@ def export_obsidian(root: str | Path, vault: str | Path, managed_dir: str | Path
         if exists and current_hash == new_hash:
             result["skipped"].append(relative)
         elif exists and old_hash is None:
-            result["conflicts"].append({"file": relative, "reason": "同名文件并非 HongYan 管理"})
+            result["conflicts"].append({"file": relative, "reason": "同名文件并非 Baichuan 管理"})
         elif exists and current_hash != old_hash:
             result["conflicts"].append({"file": relative, "reason": "文件已被手工修改"})
         elif exists:

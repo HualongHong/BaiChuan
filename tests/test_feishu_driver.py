@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from conftest import FakeRouterClient
-from hongyan.carriers import engine
-from hongyan.entries import read_entry, write_entry
+from baichuan.carriers import engine
+from baichuan.entries import read_entry, write_entry
 
 
 def _client_factory(fake):
@@ -15,7 +15,7 @@ def _feishu_repo(name="fs", carriers=None):
     if carriers is None:
         carriers = {"kb_entry": "push"}
     return {"name": name, "role": "sync", "type": "feishu", "space_id": "space_kb",
-            "project_id": "proj_kb", "url": "", "vault": "", "managed_dir": "HongYan",
+            "project_id": "proj_kb", "url": "", "vault": "", "managed_dir": "Baichuan",
             "enabled": True, "carriers": carriers, "authority": []}
 
 
@@ -68,7 +68,7 @@ def test_feishu_dry_run_writes_nothing(ws, tmp_path):
 
 def test_feishu_ledger_state_fetch_local_returns_content(ws, tmp_path):
     # 回归：fetch_local 的 ledger_state 分支引用未导入的 ledger_local 曾会 NameError
-    from hongyan.carriers.feishu_remote import FeishuKbDriver
+    from baichuan.carriers.feishu_remote import FeishuKbDriver
 
     ledger = ws / ".steward" / "ledger.jsonl"
     ledger.parent.mkdir(parents=True)

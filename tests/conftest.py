@@ -49,7 +49,7 @@ def make_ws_entry(eid: str, title: str, body: str = "正文") -> tuple[dict, str
 @pytest.fixture
 def ws(tmp_path):
     """载体同步测试的轻量工作区（区别于 repo fixture 的全量拷贝）。"""
-    from hongyan.entries import write_entry
+    from baichuan.entries import write_entry
 
     root = tmp_path / "ws"
     (root / "knowledge" / "domain").mkdir(parents=True)
@@ -75,8 +75,8 @@ def repo(tmp_path):
         if f.is_file() and f.name != ".gitkeep":
             f.unlink()
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    subprocess.run(["git", "config", "user.email", "test@hongyan.local"], cwd=root, check=True)
-    subprocess.run(["git", "config", "user.name", "HongYan Test"], cwd=root, check=True)
+    subprocess.run(["git", "config", "user.email", "test@baichuan.local"], cwd=root, check=True)
+    subprocess.run(["git", "config", "user.name", "Baichuan Test"], cwd=root, check=True)
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)
     subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
     return root
@@ -87,8 +87,8 @@ def _entry_factory(root: Path, domain: str = "coding", title: str = "示例条�
                created: str = "2026-11-01", updated: str = "2026-11-01",
                eid: str = "kb_a1b2c3d4e5f6", source: str = "manual",
                tags: list | None = None, **extra) -> Path:
-    from hongyan.config import domains, load_config
-    from hongyan.entries import write_entry
+    from baichuan.config import domains, load_config
+    from baichuan.entries import write_entry
 
     cfg = load_config(root)
     decl = domains(cfg)[domain]
@@ -108,7 +108,7 @@ def _entry_factory(root: Path, domain: str = "coding", title: str = "示例条�
 def _feedback_factory(root: Path, issue_type: str = "missing", scenario: str = "场景",
                       suggested_fix: str = "修正方向", target_entry: str = "",
                       source_agent: str = "test-agent", **kw) -> dict:
-    from hongyan import feedback as fbmod
+    from baichuan import feedback as fbmod
 
     rec = {"issue_type": issue_type, "scenario": scenario, "target_entry": target_entry,
            "suggested_fix": suggested_fix, "source_agent": source_agent, **kw}
@@ -218,7 +218,7 @@ def load_json(p: Path) -> dict:
 class FakeRouterClient:
     """RouterClient 的内存替身：模拟项目 wiki 空间的节点/文档状态。
 
-    与 FakeFeishu 不同，本替身直接实现 hongyan/carriers/router_client.py
+    与 FakeFeishu 不同，本替身直接实现 baichuan/carriers/router_client.py
     的 RouterClient 鸭子接口（project 维度，无 transport 层）。
     """
 
@@ -241,7 +241,7 @@ class FakeRouterClient:
     def require_space(self, sid: str = "") -> str:
         sid = (sid or "").strip()
         if sid and sid != self._space_id:
-            from hongyan.carriers.router_client import FeishuError
+            from baichuan.carriers.router_client import FeishuError
             raise FeishuError("space 不一致")
         return self._space_id
 

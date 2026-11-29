@@ -4,9 +4,9 @@ from __future__ import annotations
 import json
 import subprocess
 
-from hongyan.exporters.git import export_git
-from hongyan.paths import Layout
-from hongyan.sync import sync_knowledge
+from baichuan.exporters.git import export_git
+from baichuan.paths import Layout
+from baichuan.sync import sync_knowledge
 
 
 def test_sync_to_multiple_feishu_projects_with_independent_state(repo, make_entry):

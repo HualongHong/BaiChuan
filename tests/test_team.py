@@ -5,9 +5,9 @@ import json
 
 import yaml
 
-from hongyan import feedback as fbmod
-from hongyan.feishu_queue import consume_router_queue
-from hongyan.team import load_team, validate_team
+from baichuan import feedback as fbmod
+from baichuan.feishu_queue import consume_router_queue
+from baichuan.team import load_team, validate_team
 
 from test_bitable_queue import FakePort
 
@@ -61,7 +61,7 @@ def test_load_team_from_runtime(ws):
 
 def _repo():
     return {"name": "bt", "role": "sync", "type": "bitable", "space_id": "",
-            "url": "", "vault": "", "managed_dir": "HongYan", "enabled": True,
+            "url": "", "vault": "", "managed_dir": "Baichuan", "enabled": True,
             "carriers": {"table_record": "both"}, "authority": [],
             "project_id": "proj_001"}
 
@@ -102,7 +102,7 @@ def test_feedback_query_filters_by_channel_and_assignee(ws, tmp_path):
     fbmod.write_feedback(ws, {"issue_type": "missing", "scenario": "本地渠道问题",
                               "source_agent": "kb-feedback", "channel": "local"})
 
-    from hongyan.contract.fixtures import load_servers
+    from baichuan.contract.fixtures import load_servers
 
     servers = load_servers(ws)
     query = servers["kb-feedback"].feedback_query

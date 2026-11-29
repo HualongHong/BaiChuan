@@ -5,10 +5,10 @@ import importlib.util
 import json
 from pathlib import Path
 
-from hongyan.carriers.state import load_bases, save_bases
-from hongyan.feishu_feedback import _load_state, _save_state
-from hongyan.paths import Layout
-from hongyan.state_file import write_json_atomic
+from baichuan.carriers.state import load_bases, save_bases
+from baichuan.feishu_feedback import _load_state, _save_state
+from baichuan.paths import Layout
+from baichuan.state_file import write_json_atomic
 
 
 def test_save_bases_roundtrip_and_no_tmp_left(tmp_path):
@@ -73,7 +73,7 @@ class _FakeClient:
         assert doc == "doc1" and lines
 
     def docx_raw_content(self, doc):
-        return "HongYan 联调写入校验：ok"
+        return "Baichuan 联调写入校验：ok"
 
 
 def test_setup_script_creates_marker_when_absent(monkeypatch, capsys):
@@ -98,10 +98,10 @@ def test_setup_script_reuses_existing_marker(monkeypatch, capsys):
 
 def test_setup_script_lists_spaces_when_id_missing(monkeypatch, capsys):
     mod = _load_setup_module()
-    fake = _FakeClient(nodes=[], spaces=[{"space_id": "sp_1", "name": "鸿雁测试空间"}])
+    fake = _FakeClient(nodes=[], spaces=[{"space_id": "sp_1", "name": "百川测试空间"}])
     monkeypatch.setattr(mod, "FeishuClient", lambda: fake)
     monkeypatch.delenv("FEISHU_SPACE_ID", raising=False)
     assert mod.main([]) == 1
     out = capsys.readouterr().out
-    assert "SETUP-SPACE space_id=sp_1 name=鸿雁测试空间" in out
+    assert "SETUP-SPACE space_id=sp_1 name=百川测试空间" in out
     assert "--space-id" in out

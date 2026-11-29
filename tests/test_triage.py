@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import json
 
-from hongyan import feedback as fbmod
-from hongyan.paths import Layout
-from hongyan.triage import classify_domain, run_triage
+from baichuan import feedback as fbmod
+from baichuan.paths import Layout
+from baichuan.triage import classify_domain, run_triage
 
 
 def test_classify_domain_by_hints(repo):
-    cfg = __import__("hongyan.config", fromlist=["load_config"]).load_config(repo)
+    cfg = __import__("baichuan.config", fromlist=["load_config"]).load_config(repo)
     assert classify_domain(cfg, "python 代码报错了") == "coding"
     assert classify_domain(cfg, "latex 参考文献格式") == "writing/pitfalls"
     assert classify_domain(cfg, "这段话 ai味 太重") == "writing/de-ai"

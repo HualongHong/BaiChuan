@@ -1,6 +1,6 @@
 # connectors：多库合并与分发操作手册
 
-本目录承载鸿雁（HongYan）与 Git / 飞书 / ima 三源之间的**导入投递**与**导出产出**。实际 inbox/outbox 位于 `HONGYAN_RUNTIME_DIR` 指定的本机工作区，不属于技能套件提交。
+本目录承载百川（Baichuan）与 Git / 飞书 / ima 三源之间的**导入投递**与**导出产出**。实际 inbox/outbox 位于 `BAICHUAN_RUNTIME_DIR` 指定的本机工作区，不属于技能套件提交。
 
 ## 边界（先读）
 
@@ -12,9 +12,9 @@
 
 | 来源 | 方式 | 命令/入口 |
 |---|---|---|
-| Git 仓库 | 本地路径或 https URL（自动浅克隆到临时目录） | `python3 -m hongyan.importers.git`（模块内 `import_git(root, source, subdir="", dry_run=True)`） |
-| 飞书历史库 | 导出为 Markdown 后投递 `connectors/feishu/inbox/` | `hongyan.importers.feishu_import.import_feishu(root, dry_run=True)` |
-| ima 历史库 | 导出为 Markdown 后投递 `connectors/ima/inbox/` | `hongyan.importers.ima_import.import_ima(root, dry_run=True)` |
+| Git 仓库 | 本地路径或 https URL（自动浅克隆到临时目录） | `python3 -m baichuan.importers.git`（模块内 `import_git(root, source, subdir="", dry_run=True)`） |
+| 飞书历史库 | 导出为 Markdown 后投递 `connectors/feishu/inbox/` | `baichuan.importers.feishu_import.import_feishu(root, dry_run=True)` |
+| ima 历史库 | 导出为 Markdown 后投递 `connectors/ima/inbox/` | `baichuan.importers.ima_import.import_ima(root, dry_run=True)` |
 
 - 幂等：导入记录的 `feedback_id` 由内容哈希确定性生成，重复导入自动跳过。
 - 建议先 `dry_run=True` 预览，再 `dry_run=False` 写入。
@@ -23,10 +23,10 @@
 
 | 目标 | 方式 | 入口 |
 |---|---|---|
-| 正式飞书知识库 | 按 domain 建 wiki 父节点；每条目一节点（Markdown 源文本）；按 `updated` 增量更新；stale/archived 标题加【已下线】 | `kb_export(target="feishu")` / `hongyan.exporters.feishu_kb.export_kb` |
-| ima 知识库 | 生成 `connectors/ima/outbox/` 导入包（`manifest.json` + `RUNBOOK.md` + Markdown 目录树），人工/客户端批量导入 | `kb_export(target="ima")` / `hongyan.exporters.ima.export_ima` |
+| 正式飞书知识库 | 按 domain 建 wiki 父节点；每条目一节点（Markdown 源文本）；按 `updated` 增量更新；stale/archived 标题加【已下线】 | `kb_export(target="feishu")` / `baichuan.exporters.feishu_kb.export_kb` |
+| ima 知识库 | 生成 `connectors/ima/outbox/` 导入包（`manifest.json` + `RUNBOOK.md` + Markdown 目录树），人工/客户端批量导入 | `kb_export(target="ima")` / `baichuan.exporters.ima.export_ima` |
 | 飞书 feedback 文件夹 | 推送本地反馈 / 维护时拉取外部提交 | `kb_export(target="feishu-feedback", direction="push"/"pull")` |
-| 多仓库主库/同步库 | 按 `HONGYAN_KB_REPOSITORIES` 同步多个飞书、ima、Git、Obsidian 目标，独立状态、失败隔离 | `kb_export(target="repositories", dry_run=true/false)` |
+| 多仓库主库/同步库 | 按 `BAICHUAN_KB_REPOSITORIES` 同步多个飞书、ima、Git、Obsidian 目标，独立状态、失败隔离 | `kb_export(target="repositories", dry_run=true/false)` |
 | Obsidian 本地 Vault | 同步专属目录或导入既有笔记，保护手工修改和其他文件 | `kb_export(target="obsidian")` / `kb_import(source="obsidian")` |
 
 ## 飞书联调备注

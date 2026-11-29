@@ -5,9 +5,9 @@ import json
 import re
 from pathlib import Path
 
-from hongyan import schema
-from hongyan.contract import CONTRACT_DIR, load_errors, load_tools
-from hongyan.contract.dump_tools import introspect
+from baichuan import schema
+from baichuan.contract import CONTRACT_DIR, load_errors, load_tools
+from baichuan.contract.dump_tools import introspect
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -37,7 +37,7 @@ def test_error_enums_match_schema():
 
 
 def test_config_env_keys_match_env_example():
-    from hongyan.contract import load_config_contract
+    from baichuan.contract import load_config_contract
 
     example_keys = set()
     for line in (REPO_ROOT / ".env.example").read_text(encoding="utf-8").splitlines():

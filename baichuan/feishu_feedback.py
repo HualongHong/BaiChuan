@@ -23,8 +23,8 @@ from .state_file import write_json_atomic
 
 STATE_VERSION = 1
 
-FEEDBACK_PARENT_TITLE = "feedback（鸿雁）"
-INDEX_TITLE = "反馈索引 (HongYan)"
+FEEDBACK_PARENT_TITLE = "feedback（百川）"
+INDEX_TITLE = "反馈索引 (Baichuan)"
 
 
 def _load_state(lay: Layout) -> dict:
@@ -61,7 +61,7 @@ def _doc_lines(rec: dict) -> list[str]:
 
 
 def _classify_external(text: str) -> str:
-    """feedback 五分类本体驱动（hongyan/ontology.py），此处保留薄包装。"""
+    """feedback 五分类本体驱动（baichuan/ontology.py），此处保留薄包装。"""
     from .ontology import classify_feedback
 
     return classify_feedback(text)

@@ -1,4 +1,4 @@
-# 鸿雁轻量应用本体（SKOS 风格受控词表，hongyan/ontology.py 加载）。
+# 百川轻量应用本体（SKOS 风格受控词表，baichuan/ontology.py 加载）。
 #
 # 这是标签层级与 feedback 分类扩词的**归属地**；kb-config.yaml 的
 # ontology 节保留为项目级覆盖层（合并语义：去重追加，不覆盖本文件的

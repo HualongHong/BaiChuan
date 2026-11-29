@@ -5,7 +5,7 @@ import glob
 
 import yaml
 
-from hongyan.team import validate_team
+from baichuan.team import validate_team
 
 
 def test_all_team_templates_validate():

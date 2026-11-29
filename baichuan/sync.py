@@ -1,7 +1,7 @@
 """仓库同步编排：双轨分派。
 
 - 显式声明 carriers 的仓库（或 host 类型）→ 载体引擎（三向哈希、
-  双向模式、ledger_state，见 hongyan/carriers/engine.py）；
+  双向模式、ledger_state，见 baichuan/carriers/engine.py）；
 - 旧式清单（carriers 为兼容推导值）→ 既有导出器路径，v1 行为不变。
 
 单目标失败不阻断其他目标，也不输出仓库地址。

@@ -6,8 +6,8 @@ from pathlib import Path
 
 
 def find_root(start: str | os.PathLike | None = None) -> Path:
-    """定位仓库根：优先 HONGYAN_ROOT 环境变量，否则从 start 向上找 kb-config.yaml，失败回退 cwd。"""
-    env = os.environ.get("HONGYAN_ROOT")
+    """定位仓库根：优先 BAICHUAN_ROOT 环境变量，否则从 start 向上找 kb-config.yaml，失败回退 cwd。"""
+    env = os.environ.get("BAICHUAN_ROOT")
     if env:
         return Path(env).resolve()
     p = Path(start or os.getcwd()).resolve()
@@ -24,7 +24,7 @@ class Layout:
         self.root = Path(root).resolve()
         self.config = self.root / "kb-config.yaml"
         self.ontology = self.root / "ontology.yaml"
-        runtime_env = os.environ.get("HONGYAN_RUNTIME_DIR", "").strip()
+        runtime_env = os.environ.get("BAICHUAN_RUNTIME_DIR", "").strip()
         runtime = Path(runtime_env).expanduser() if runtime_env else self.root
         if not runtime.is_absolute():
             runtime = self.root / runtime

@@ -2,7 +2,7 @@
 
 取代已删除的直连 FeishuClient：app 凭据只存在于 router 进程，本客户端只经
 BridgePort 携带 FEISHU_ROUTER_ACCESS_KEY（stdio 注入子进程环境或 HTTP
-Authorization 头）。hongyan 包内任何模块不得再接触 FEISHU_APP_ID/SECRET。
+Authorization 头）。baichuan 包内任何模块不得再接触 FEISHU_APP_ID/SECRET。
 
 一套方法族同时服务两类调用方：
 - RouterPort 语义（project_id 首位）：bitable 驱动、消息队列消费；
@@ -126,7 +126,7 @@ class RouterClient:
 
 
 def default_client() -> RouterClient:
-    """按 HONGYAN_KB_REPOSITORIES 清单构造默认飞书客户端（primary feishu 仓库）。
+    """按 BAICHUAN_KB_REPOSITORIES 清单构造默认飞书客户端（primary feishu 仓库）。
 
     SPEC v2.2：飞书访问统一经 router；清单未配置启用的 feishu 仓库时抛错
     （失败关闭，不静默跳过）。
@@ -137,7 +137,7 @@ def default_client() -> RouterClient:
              if r["type"] == "feishu" and r["enabled"]]
     if not repos:
         raise FeishuError(
-            "未配置启用的 feishu 仓库（HONGYAN_KB_REPOSITORIES）："
+            "未配置启用的 feishu 仓库（BAICHUAN_KB_REPOSITORIES）："
             "飞书操作需要 router 项目标识 project_id")
     repos.sort(key=lambda r: r["role"] != "primary")
     return RouterClient(repos[0])

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from hongyan.carriers import canonical_hash, decide_action, driver_for, known_carriers
-from hongyan.repositories import parse_repositories
+from baichuan.carriers import canonical_hash, decide_action, driver_for, known_carriers
+from baichuan.repositories import parse_repositories
 
 
 # ---------- canonical_hash ----------

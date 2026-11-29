@@ -52,11 +52,11 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
         try:
             data = json.loads(raw)
         except json.JSONDecodeError as e:
-            raise ValueError(f"HONGYAN_KB_REPOSITORIES 不是合法 JSON: {e.msg}") from e
+            raise ValueError(f"BAICHUAN_KB_REPOSITORIES 不是合法 JSON: {e.msg}") from e
     else:
         data = raw
     if not isinstance(data, list) or not data:
-        raise ValueError("HONGYAN_KB_REPOSITORIES 必须是非空 JSON 数组")
+        raise ValueError("BAICHUAN_KB_REPOSITORIES 必须是非空 JSON 数组")
 
     repositories: list[dict] = []
     names: set[str] = set()
@@ -86,7 +86,7 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
                 raise ValueError(f"仓库 {name} 的 URL 不得包含用户名或密码")
         space_id = str(repo.get("space_id", "")).strip()
         vault = str(repo.get("vault", "")).strip()
-        managed_dir = str(repo.get("managed_dir", "HongYan")).strip() or "HongYan"
+        managed_dir = str(repo.get("managed_dir", "Baichuan")).strip() or "Baichuan"
         if repo_type in ("feishu", "bitable") and not str(repo.get("project_id", "")).strip():
             raise ValueError(f"{repo_type} 仓库 {name} 缺少 project_id（router 项目标识）")
         if repo_type == "git" and not url:
@@ -135,12 +135,12 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
 
 def load_repositories(environ=None) -> list[dict]:
     env = os.environ if environ is None else environ
-    raw = env.get("HONGYAN_KB_REPOSITORIES", "").strip()
+    raw = env.get("BAICHUAN_KB_REPOSITORIES", "").strip()
     if not raw:
-        raise ValueError("未配置 HONGYAN_KB_REPOSITORIES 多仓库清单")
+        raise ValueError("未配置 BAICHUAN_KB_REPOSITORIES 多仓库清单")
     repositories = parse_repositories(raw)
     # SPEC v2.2：声明飞书仓库即走 router 子集，调用方密钥必须在位
-    # （app 凭据只存在于 router 进程，hongyan 侧不再持有）。
+    # （app 凭据只存在于 router 进程，baichuan 侧不再持有）。
     if any(r["enabled"] and r["type"] in ("feishu", "bitable") for r in repositories):
         if not env.get("FEISHU_ROUTER_ACCESS_KEY", "").strip():
             raise ValueError(
@@ -151,4 +151,4 @@ def load_repositories(environ=None) -> list[dict]:
 
 
 def registry_configured() -> bool:
-    return bool(os.environ.get("HONGYAN_KB_REPOSITORIES", "").strip())
+    return bool(os.environ.get("BAICHUAN_KB_REPOSITORIES", "").strip())

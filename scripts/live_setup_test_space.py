@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 from feishu_admin import FeishuClient, FeishuError  # noqa: E402
 
 MARKER_TITLE = "联调标记（可删）"
-WRITE_LINE = "HongYan 联调写入校验：本行由测试准备脚本写入。"
+WRITE_LINE = "Baichuan 联调写入校验：本行由测试准备脚本写入。"
 
 
 def main(argv: list[str] | None = None) -> int:

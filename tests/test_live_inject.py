@@ -49,7 +49,7 @@ def test_private_dir_linux_is_memory_backed():
     if not os.path.isdir("/dev/shm"):
         pytest.skip("本机无 /dev/shm")
     d, in_memory = mod.private_dir()
-    assert in_memory and d.startswith("/dev/shm/hongyan-live-")
+    assert in_memory and d.startswith("/dev/shm/baichuan-live-")
 
 
 def test_private_dir_fallback_outside_linux(monkeypatch):
@@ -110,7 +110,7 @@ def test_shm_hygiene_and_env_isolation():
     cp = _run_inject({"HYG_ID": SYNTH_ID}, sys.executable, "-c", child)
     assert cp.returncode == 0, cp.stderr
     tmpdir = [l for l in cp.stdout.splitlines() if l.startswith("TMPDIR=")][0][7:]
-    assert tmpdir.startswith("/dev/shm/hongyan-live-")
+    assert tmpdir.startswith("/dev/shm/baichuan-live-")
     assert "HOME=" + tmpdir in cp.stdout
     assert "PWB=1" in cp.stdout
     assert "TMP_EXISTS=True" in cp.stdout
