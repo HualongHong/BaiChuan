@@ -82,6 +82,7 @@ def test_cli(repo, capsys):
     from baichuan.validate import main
 
     assert main(["knowledge", "--root", str(repo)]) == 0
+    (repo / "knowledge/coding").mkdir(parents=True, exist_ok=True)
     (repo / "knowledge/coding/bad.md").write_text("没有frontmatter", encoding="utf-8")
     assert main(["knowledge/coding/bad.md", "--root", str(repo)]) == 1
     out = capsys.readouterr().out

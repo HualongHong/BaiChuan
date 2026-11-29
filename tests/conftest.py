@@ -68,7 +68,11 @@ def repo(tmp_path):
                         ".git", ".venv", "__pycache__", ".pytest_cache",
                         "external",  # 本地参考项目目录（不入库、与工作区无关，体积大）
                     ))
-    # copytree 的 ignore 只匹配 basename：手动清空运行态目录
+    # copytree 的 ignore 只匹配 basename：手动清空运行态目录。
+    # 运行态目录不被 git 跟踪，全新克隆（如 CI）里不存在，按 Layout 重建。
+    from baichuan.paths import Layout
+
+    Layout(root).ensure()
     for f in (root / "feedback-inbox").glob("*.json"):
         f.unlink()
     for f in (root / "connectors/ima/outbox").rglob("*"):
