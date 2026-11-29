@@ -61,16 +61,10 @@ def _doc_lines(rec: dict) -> list[str]:
 
 
 def _classify_external(text: str) -> str:
-    rules = [
-        ("missing", ["缺少", "没有", "未覆盖", "找不到", "缺失"]),
-        ("incorrect", ["错误", "不对", "有误", "不准"]),
-        ("outdated", ["过时", "失效", "不存在", "已删除", "过期"]),
-        ("conflict", ["矛盾", "冲突", "不一致"]),
-    ]
-    for issue, words in rules:
-        if any(w in text for w in words):
-            return issue
-    return "ambiguity"
+    """feedback 五分类本体驱动（hongyan/ontology.py），此处保留薄包装。"""
+    from .ontology import classify_feedback
+
+    return classify_feedback(text)
 
 
 def _feedback_parent(client: RouterClient, state: dict, create: bool) -> str:

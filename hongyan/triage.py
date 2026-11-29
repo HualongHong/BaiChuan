@@ -34,6 +34,21 @@ def _default_type(cfg: dict, domain: str) -> str:
     return (cfg["triage"].get("domain_type") or {}).get(domain, "domain-knowledge")
 
 
+_ONTO_CACHE: dict[str, "object"] = {}
+
+
+def _ontology_for(cfg: dict):
+    """按 cfg 的 ontology 节构造/复用词表（闭包物化一次，反复用缓存）。"""
+    from .ontology import Ontology
+
+    key = json.dumps(cfg.get("ontology") or {}, sort_keys=True, ensure_ascii=False)
+    onto = _ONTO_CACHE.get(key)
+    if onto is None:
+        onto = Ontology.from_config(cfg)
+        _ONTO_CACHE[key] = onto
+    return onto
+
+
 def _review_item(lay: Layout, kind: str, title: str, payload: dict) -> Path:
     import hashlib
 
@@ -107,7 +122,9 @@ def run_triage(root: str | Path, dry_run: bool = True) -> dict:
             "title": title,
             "type": _default_type(cfg, domain),
             "domain": domain,
-            "tags": [w for w in (cfg["triage"].get("domain_hints", {}).get(domain) or [])[:3]] or [domain.split("/")[0]],
+            "tags": _ontology_for(cfg).expand(
+                [w for w in (cfg["triage"].get("domain_hints", {}).get(domain) or [])[:3]]
+            ) or [domain.split("/")[0]],
             "created": today(),
             "updated": today(),
             "lifecycle": "candidate",
