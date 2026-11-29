@@ -106,6 +106,15 @@ class FeishuRest:
             payload = response.json()
         except Exception as exc:
             raise ApiError("请求 %s 失败: %s" % (path, exc), path=path) from exc
+        if not isinstance(payload, dict):
+            # 个别接口（如 wiki 节点标题更新）2xx 返回体不是 JSON 对象：
+            # 成功即视为空 data，失败按错误处理
+            if response.status_code < 400:
+                return {}
+            raise ApiError(
+                "%s 返回非法响应体（HTTP %s）" % (path, response.status_code),
+                path=path,
+            )
         if payload.get("code") != 0:
             raise ApiError(
                 "%s 返回错误: %s" % (path, payload.get("msg", "unknown")),
@@ -306,9 +315,12 @@ class FeishuRest:
     def wiki_update_node_title(
         self, space_id: str, node_token: str, title: str
     ) -> Dict[str, Any]:
+        # 注意端点是 POST .../update_title：PUT /nodes/{token} 会 404
+        # （2026-11-29 实机确认；旧直连客户端的路径从未被实机执行过）
         return self._request(
-            "PUT",
-            "/open-apis/wiki/v2/spaces/%s/nodes/%s" % (space_id, node_token),
+            "POST",
+            "/open-apis/wiki/v2/spaces/%s/nodes/%s/update_title"
+            % (space_id, node_token),
             json_body={"title": title},
         )
 

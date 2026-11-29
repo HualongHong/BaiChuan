@@ -58,7 +58,10 @@
     配置项降级为遗留提示，不再被读取。
 13. **router 侧需给调用方密钥补 wiki 角色**：access_policy 的
     read_roles/write_roles 需含 `"wiki"` 虚拟角色，否则 v2.2 的
-    wiki/docx 工具一律 ACCESS_DENIED（默认拒绝）。现有 hy-live-test-key
-    需更新策略后 wiki 链路才可用。
-14. **client_factory 语义变更**：按仓库工厂（入参 repository），零参工厂
+    wiki/docx 工具一律 ACCESS_DENIED（默认拒绝）。
+14. **待用户授权（飞书开放平台侧）**：应用需新增 scope `wiki:node:update`
+    （或更大的 `wiki:wiki`）并发布新版本，`wiki_update_node_title` 才能
+    过权限闸门（2026-11-29 实机确认；建节点/读写正文不需要）。端点形状已
+    实机修正为 `POST .../nodes/{token}/update_title`（旧 PUT 路径 404）。
+15. **client_factory 语义变更**：按仓库工厂（入参 repository），零参工厂
     已废弃；外部集成若注入过该钩子需同步调整。

@@ -182,7 +182,9 @@ class FeishuClient:
         return self.request("POST", f"/wiki/v2/spaces/{space_id}/nodes", payload)
 
     def wiki_update_node_title(self, space_id: str, node_token: str, title: str) -> dict:
-        return self.request("PUT", f"/wiki/v2/spaces/{space_id}/nodes/{node_token}",
+        # 注意端点是 POST .../update_title：PUT /nodes/{token} 会 404
+        # （2026-11-29 实机确认）
+        return self.request("POST", f"/wiki/v2/spaces/{space_id}/nodes/{node_token}/update_title",
                             {"title": title})
 
     # ---- docx ----
