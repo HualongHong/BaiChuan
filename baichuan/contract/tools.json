@@ -1,302 +1,302 @@
 {
- "contract_version": "v1.0",
- "servers": [
-  "kb-feedback",
-  "kb-steward"
- ],
- "tools": [
-  {
-   "name": "entry_lineage",
-   "description": "条目前世今生（PROV-O lite，只读）：溯源链 = 条目元信息 → 来源\nfeedback → ledger 事件 → git 提交轨迹。\n\n从既有事实组合（frontmatter/feedback/ledger/git），不写任何文件。\n\n:param entry_id: 条目 id（kb_<12hex>）\n",
-   "inputSchema": {
-    "properties": {
-     "entry_id": {
-      "title": "Entry Id",
-      "type": "string"
-     }
+  "contract_version": "v1.0",
+  "servers": [
+    "kb-feedback",
+    "kb-steward"
+  ],
+  "tools": [
+    {
+      "name": "entry_lineage",
+      "description": "条目前世今生（PROV-O lite，只读）：溯源链 = 条目元信息 → 来源\nfeedback → ledger 事件 → git 提交轨迹。\n\n从既有事实组合（frontmatter/feedback/ledger/git），不写任何文件。\n\n:param entry_id: 条目 id（kb_<12hex>）",
+      "inputSchema": {
+        "properties": {
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id"
+        ],
+        "title": "entry_lineageArguments",
+        "type": "object"
+      }
     },
-    "required": [
-     "entry_id"
-    ],
-    "title": "entry_lineageArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "kb_export",
-   "description": "导出/同步：knowledge/ → 飞书、ima、Obsidian 或多仓库；feedback → 飞书专用文件夹。\n\n:param target: feishu-feedback | feishu | ima | obsidian | repositories | all\n:param direction: push | pull（仅 feishu-feedback 支持 pull=维护时拉取）\n:param dry_run: 默认 true\n",
-   "inputSchema": {
-    "properties": {
-     "target": {
-      "default": "all",
-      "title": "Target",
-      "type": "string"
-     },
-     "direction": {
-      "default": "push",
-      "title": "Direction",
-      "type": "string"
-     },
-     "dry_run": {
-      "default": true,
-      "title": "Dry Run",
-      "type": "boolean"
-     }
+    {
+      "name": "kb_export",
+      "description": "导出/同步：knowledge/ → 飞书、ima、Obsidian 或多仓库；feedback → 飞书专用文件夹。\n\n:param target: feishu-feedback | feishu | ima | obsidian | repositories | all\n:param direction: push | pull（仅 feishu-feedback 支持 pull=维护时拉取）\n:param dry_run: 默认 true",
+      "inputSchema": {
+        "properties": {
+          "target": {
+            "default": "all",
+            "title": "Target",
+            "type": "string"
+          },
+          "direction": {
+            "default": "push",
+            "title": "Direction",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "kb_exportArguments",
+        "type": "object"
+      }
     },
-    "title": "kb_exportArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "kb_import",
-   "description": "把外部知识导入 feedback-inbox；外部内容不直接写入候选或正式库。\n\n:param source: obsidian（笔记导入）| router_queue（经 feishu_router 消费项目消息队列）\n:param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH（router_queue 忽略）\n:param subdir: Vault 内可选子目录（router_queue 忽略）\n:param dry_run: 默认 true，只预览导入清单\n",
-   "inputSchema": {
-    "properties": {
-     "source": {
-      "default": "obsidian",
-      "title": "Source",
-      "type": "string"
-     },
-     "path": {
-      "default": "",
-      "title": "Path",
-      "type": "string"
-     },
-     "subdir": {
-      "default": "",
-      "title": "Subdir",
-      "type": "string"
-     },
-     "dry_run": {
-      "default": true,
-      "title": "Dry Run",
-      "type": "boolean"
-     }
+    {
+      "name": "kb_import",
+      "description": "把外部知识导入 feedback-inbox；外部内容不直接写入候选或正式库。\n\n:param source: obsidian（笔记导入）| router_queue（经 feishu_router 消费项目消息队列）\n:param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH（router_queue 忽略）\n:param subdir: Vault 内可选子目录（router_queue 忽略）\n:param dry_run: 默认 true，只预览导入清单",
+      "inputSchema": {
+        "properties": {
+          "source": {
+            "default": "obsidian",
+            "title": "Source",
+            "type": "string"
+          },
+          "path": {
+            "default": "",
+            "title": "Path",
+            "type": "string"
+          },
+          "subdir": {
+            "default": "",
+            "title": "Subdir",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "kb_importArguments",
+        "type": "object"
+      }
     },
-    "title": "kb_importArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "steward_inbox",
-   "description": "列出待裁决项（review-queue/，status=open）与待人工确认候选（candidates/）。",
-   "inputSchema": {
-    "properties": {},
-    "title": "steward_inboxArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "steward_inbox_resolve",
-   "description": "裁决 review-queue 项，或确认/否决候选（人类确认是 candidates → knowledge 的唯一门控）。\n\n:param item_id: rq_... 项 id，或 candidates/ 下的候选相对路径\n:param action: merge | mark_outdated | promote | suppress | defer\n:param note: 裁决备注\n:param merged_content: merge 时的合并结果全文（必填）\n",
-   "inputSchema": {
-    "properties": {
-     "item_id": {
-      "title": "Item Id",
-      "type": "string"
-     },
-     "action": {
-      "title": "Action",
-      "type": "string"
-     },
-     "note": {
-      "default": "",
-      "title": "Note",
-      "type": "string"
-     },
-     "merged_content": {
-      "default": "",
-      "title": "Merged Content",
-      "type": "string"
-     }
+    {
+      "name": "steward_inbox",
+      "description": "列出待裁决项（review-queue/，status=open）与待人工确认候选（candidates/）。",
+      "inputSchema": {
+        "properties": {},
+        "title": "steward_inboxArguments",
+        "type": "object"
+      }
     },
-    "required": [
-     "item_id",
-     "action"
-    ],
-    "title": "steward_inbox_resolveArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "steward_policy",
-   "description": "读取或更新治理策略（覆盖层 .steward/policy.yaml，不改 kb-config.yaml 原件）。\n\n:param action: get | set\n:param updates_json: JSON 对象，如 {\"conflict_similarity_threshold\": 0.7}\n",
-   "inputSchema": {
-    "properties": {
-     "action": {
-      "default": "get",
-      "title": "Action",
-      "type": "string"
-     },
-     "updates_json": {
-      "default": "",
-      "title": "Updates Json",
-      "type": "string"
-     }
+    {
+      "name": "steward_inbox_resolve",
+      "description": "裁决 review-queue 项，或确认/否决候选（人类确认是 candidates → knowledge 的唯一门控）。\n\n:param item_id: rq_... 项 id，或 candidates/ 下的候选相对路径\n:param action: merge | mark_outdated | promote | suppress | defer\n:param note: 裁决备注\n:param merged_content: merge 时的合并结果全文（必填）",
+      "inputSchema": {
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "merged_content": {
+            "default": "",
+            "title": "Merged Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "action"
+        ],
+        "title": "steward_inbox_resolveArguments",
+        "type": "object"
+      }
     },
-    "title": "steward_policyArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "steward_report",
-   "description": "获取最近一次（或指定）维护报告。\n\n:param run_id: 空=最近一次\n:param format: text | json\n",
-   "inputSchema": {
-    "properties": {
-     "run_id": {
-      "default": "",
-      "title": "Run Id",
-      "type": "string"
-     },
-     "format": {
-      "default": "text",
-      "title": "Format",
-      "type": "string"
-     }
+    {
+      "name": "steward_policy",
+      "description": "读取或更新治理策略（覆盖层 .steward/policy.yaml，不改 kb-config.yaml 原件）。\n\n:param action: get | set\n:param updates_json: JSON 对象，如 {\"conflict_similarity_threshold\": 0.7}",
+      "inputSchema": {
+        "properties": {
+          "action": {
+            "default": "get",
+            "title": "Action",
+            "type": "string"
+          },
+          "updates_json": {
+            "default": "",
+            "title": "Updates Json",
+            "type": "string"
+          }
+        },
+        "title": "steward_policyArguments",
+        "type": "object"
+      }
     },
-    "title": "steward_reportArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "steward_run",
-   "description": "执行一次维护周期（先 dry_run 审阅，再 dry_run=false 执行）。\n\n:param scope: full | triage | duplicates | conflicts | stale | candidates\n:param dry_run: 默认 true——只报告会发生什么；false 才实际执行自动动作\n",
-   "inputSchema": {
-    "properties": {
-     "scope": {
-      "default": "full",
-      "title": "Scope",
-      "type": "string"
-     },
-     "dry_run": {
-      "default": true,
-      "title": "Dry Run",
-      "type": "boolean"
-     }
+    {
+      "name": "steward_report",
+      "description": "获取最近一次（或指定）维护报告。\n\n:param run_id: 空=最近一次\n:param format: text | json",
+      "inputSchema": {
+        "properties": {
+          "run_id": {
+            "default": "",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "format": {
+            "default": "text",
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "title": "steward_reportArguments",
+        "type": "object"
+      }
     },
-    "title": "steward_runArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "steward_status",
-   "description": "当前治理状态：待处理反馈、待确认候选、待裁决项、最近运行、策略。",
-   "inputSchema": {
-    "properties": {},
-    "title": "steward_statusArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "verify_entry",
-   "description": "人工核验：把 stale 条目恢复为 active。\n\n:param entry_id: 条目 id（kb_<12hex>）或相对路径\n",
-   "inputSchema": {
-    "properties": {
-     "entry_id": {
-      "title": "Entry Id",
-      "type": "string"
-     }
+    {
+      "name": "steward_run",
+      "description": "执行一次维护周期（先 dry_run 审阅，再 dry_run=false 执行）。\n\n:param scope: full | triage | duplicates | conflicts | stale | candidates\n:param dry_run: 默认 true——只报告会发生什么；false 才实际执行自动动作",
+      "inputSchema": {
+        "properties": {
+          "scope": {
+            "default": "full",
+            "title": "Scope",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "steward_runArguments",
+        "type": "object"
+      }
     },
-    "required": [
-     "entry_id"
-    ],
-    "title": "verify_entryArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "feedback_query",
-   "description": "查询 feedback-inbox 记录（只读）：多用户协同的认领/渠道视图。\n\n只回显元数据（不回显 raw_context 全文）；过滤条件均为可选前缀/精确匹配。\n\n:param channel: 按来源渠道过滤（local | feishu-doc | router_queue）\n:param assigned_to: 按认领人过滤（router 消息透传字段）\n:param issue_type: 按问题类型过滤（missing 等五种）\n:param limit: 返回条数上限（默认 20）\n",
-   "inputSchema": {
-    "properties": {
-     "channel": {
-      "default": "",
-      "title": "Channel",
-      "type": "string"
-     },
-     "assigned_to": {
-      "default": "",
-      "title": "Assigned To",
-      "type": "string"
-     },
-     "issue_type": {
-      "default": "",
-      "title": "Issue Type",
-      "type": "string"
-     },
-     "limit": {
-      "default": 20,
-      "title": "Limit",
-      "type": "integer"
-     }
+    {
+      "name": "steward_status",
+      "description": "当前治理状态：待处理反馈、待确认候选、待裁决项、最近运行、策略。",
+      "inputSchema": {
+        "properties": {},
+        "title": "steward_statusArguments",
+        "type": "object"
+      }
     },
-    "title": "feedback_queryArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "record_usage",
-   "description": "记录条目使用遥测（候选排序提示数据源）。\n\n:param entry_id: 条目 id（kb_<12hex>）\n:param event: recalled（被检索引用）| retained（引用后保留）| overridden（引用后被纠正/覆盖）\n",
-   "inputSchema": {
-    "properties": {
-     "entry_id": {
-      "title": "Entry Id",
-      "type": "string"
-     },
-     "event": {
-      "title": "Event",
-      "type": "string"
-     }
+    {
+      "name": "verify_entry",
+      "description": "人工核验：把 stale 条目恢复为 active。\n\n:param entry_id: 条目 id（kb_<12hex>）或相对路径",
+      "inputSchema": {
+        "properties": {
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id"
+        ],
+        "title": "verify_entryArguments",
+        "type": "object"
+      }
     },
-    "required": [
-     "entry_id",
-     "event"
-    ],
-    "title": "record_usageArguments",
-    "type": "object"
-   }
-  },
-  {
-   "name": "submit_feedback",
-   "description": "提交一条结构化反馈到 feedback-inbox/（知识库唯一入口）。\n\n:param issue_type: missing | incorrect | outdated | conflict | ambiguity\n:param scenario: 触发问题的具体任务上下文（1-3 句）\n:param target_entry: 涉及的条目标识或路径（若可识别）\n:param suggested_fix: 期望的修正方向（可选）\n:param raw_context: 相关对话片段引用（可选，注意脱敏）\n:param source_agent: 客户端标识（可选，默认 kb-feedback）\n",
-   "inputSchema": {
-    "properties": {
-     "issue_type": {
-      "title": "Issue Type",
-      "type": "string"
-     },
-     "scenario": {
-      "title": "Scenario",
-      "type": "string"
-     },
-     "target_entry": {
-      "default": "",
-      "title": "Target Entry",
-      "type": "string"
-     },
-     "suggested_fix": {
-      "default": "",
-      "title": "Suggested Fix",
-      "type": "string"
-     },
-     "raw_context": {
-      "default": "",
-      "title": "Raw Context",
-      "type": "string"
-     },
-     "source_agent": {
-      "default": "",
-      "title": "Source Agent",
-      "type": "string"
-     }
+    {
+      "name": "feedback_query",
+      "description": "查询 feedback-inbox 记录（只读）：多用户协同的认领/渠道视图。\n\n只回显元数据（不回显 raw_context 全文）；过滤条件均为可选前缀/精确匹配。\n\n:param channel: 按来源渠道过滤（local | feishu-doc | router_queue）\n:param assigned_to: 按认领人过滤（router 消息透传字段）\n:param issue_type: 按问题类型过滤（missing 等五种）\n:param limit: 返回条数上限（默认 20）",
+      "inputSchema": {
+        "properties": {
+          "channel": {
+            "default": "",
+            "title": "Channel",
+            "type": "string"
+          },
+          "assigned_to": {
+            "default": "",
+            "title": "Assigned To",
+            "type": "string"
+          },
+          "issue_type": {
+            "default": "",
+            "title": "Issue Type",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "feedback_queryArguments",
+        "type": "object"
+      }
     },
-    "required": [
-     "issue_type",
-     "scenario"
-    ],
-    "title": "submit_feedbackArguments",
-    "type": "object"
-   }
-  }
- ]
+    {
+      "name": "record_usage",
+      "description": "记录条目使用遥测（候选排序提示数据源）。\n\n:param entry_id: 条目 id（kb_<12hex>）\n:param event: recalled（被检索引用）| retained（引用后保留）| overridden（引用后被纠正/覆盖）",
+      "inputSchema": {
+        "properties": {
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "event"
+        ],
+        "title": "record_usageArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "submit_feedback",
+      "description": "提交一条结构化反馈到 feedback-inbox/（知识库唯一入口）。\n\n:param issue_type: missing | incorrect | outdated | conflict | ambiguity\n:param scenario: 触发问题的具体任务上下文（1-3 句）\n:param target_entry: 涉及的条目标识或路径（若可识别）\n:param suggested_fix: 期望的修正方向（可选）\n:param raw_context: 相关对话片段引用（可选，注意脱敏）\n:param source_agent: 客户端标识（可选，默认 kb-feedback）",
+      "inputSchema": {
+        "properties": {
+          "issue_type": {
+            "title": "Issue Type",
+            "type": "string"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "target_entry": {
+            "default": "",
+            "title": "Target Entry",
+            "type": "string"
+          },
+          "suggested_fix": {
+            "default": "",
+            "title": "Suggested Fix",
+            "type": "string"
+          },
+          "raw_context": {
+            "default": "",
+            "title": "Raw Context",
+            "type": "string"
+          },
+          "source_agent": {
+            "default": "",
+            "title": "Source Agent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue_type",
+          "scenario"
+        ],
+        "title": "submit_feedbackArguments",
+        "type": "object"
+      }
+    }
+  ]
 }

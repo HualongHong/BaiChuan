@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import inspect
 import json
 import sys
 import tempfile
@@ -28,9 +29,11 @@ async def _list_tools(mcp) -> list[dict]:
     out = []
     for t in tools:
         schema = getattr(t, "inputSchema", None) or getattr(t, "input_schema", None) or {}
+        # Python 3.14 起编译器会预先 dedent docstring，旧版本保留缩进；
+        # cleandoc 归一化后冻结契约才跨版本稳定（幂等）。
         out.append({
             "name": t.name,
-            "description": getattr(t, "description", "") or "",
+            "description": inspect.cleandoc(getattr(t, "description", "") or ""),
             "inputSchema": schema,
         })
     out.sort(key=lambda x: x["name"])
