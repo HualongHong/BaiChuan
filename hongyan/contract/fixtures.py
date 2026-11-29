@@ -134,6 +134,8 @@ CASES: list[Case] = [
     Case("kb-steward", "steward_inbox", {}),
     Case("kb-steward", "steward_inbox_resolve", {"item_id": "no-such-item", "action": "promote"}),
     Case("kb-steward", "verify_entry", {"entry_id": FIXTURE_ENTRY_ID}),
+    Case("kb-steward", "entry_lineage", {"entry_id": FIXTURE_ENTRY_ID}),
+    Case("kb-steward", "entry_lineage", {"entry_id": "kb_ffffffffffff"}),
     Case("kb-steward", "steward_report", {"run_id": ""}),
     Case("kb-steward", "steward_run", {"scope": "candidates", "dry_run": True}),
     Case("kb-steward", "kb_export", {"target": "repositories", "direction": "push", "dry_run": True}),

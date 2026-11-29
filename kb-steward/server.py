@@ -357,6 +357,46 @@ def verify_entry(entry_id: str) -> str:
 
 
 @mcp.tool()
+def entry_lineage(entry_id: str) -> str:
+    """条目前世今生（PROV-O lite，只读）：溯源链 = 条目元信息 → 来源
+    feedback → ledger 事件 → git 提交轨迹。
+
+    从既有事实组合（frontmatter/feedback/ledger/git），不写任何文件。
+
+    :param entry_id: 条目 id（kb_<12hex>）
+    """
+    from hongyan.provenance import lineage
+
+    result = lineage(ROOT, entry_id)
+    if "error" in result:
+        return f"错误：{result['error']}"
+    entry = result["entry"]
+    lines = [
+        f"条目 {entry['id']}（{entry['title']}） domain={entry['domain']} "
+        f"lifecycle={entry['lifecycle']} source={entry['source']}",
+        f"路径: {entry['path']}（created={entry['created']} updated={entry['updated']}）",
+    ]
+    if entry.get("feedback_ref"):
+        lines.append(f"来源反馈: {entry['feedback_ref']}"
+                     + (f"（{result['feedback']['issue_type']}，{result['feedback']['source_agent']}）"
+                        if result["feedback"] else "（记录未找到）"))
+    if entry.get("supersedes"):
+        lines.append(f"修订对象: {entry['supersedes']}")
+    if result["feedback"]:
+        fb = result["feedback"]
+        lines.append(f"  场景: {fb['scenario']}")
+    if result["ledger"]:
+        lines.append(f"ledger 事件（{len(result['ledger'])} 条）:")
+        for ev in result["ledger"][-10:]:
+            lines.append(f"  - {json.dumps(ev, ensure_ascii=False)[:200]}")
+    if result["history"]:
+        lines.append(f"git 轨迹（{len(result['history'])} 条）:")
+        for h in result["history"]:
+            lines.append(f"  - {h['date']} {h['commit']} {h['subject']}")
+    return "\n".join(lines)
+
+
+@mcp.tool()
 def kb_import(source: str = "obsidian", path: str = "", subdir: str = "", dry_run: bool = True) -> str:
     """把外部知识导入 feedback-inbox；外部内容不直接写入候选或正式库。
 

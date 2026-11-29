@@ -1,0 +1,19 @@
+# 鸿雁轻量应用本体（SKOS 风格受控词表，hongyan/ontology.py 加载）。
+#
+# 这是标签层级与 feedback 分类扩词的**归属地**；kb-config.yaml 的
+# ontology 节保留为项目级覆盖层（合并语义：去重追加，不覆盖本文件的
+# 既有父级）。闭包在加载期一次物化，运行时 O(1) 查找。
+#
+# broader：键是下级概念，值是上级概念列表（近似 skos:broader）；
+# narrower 反向边由 broader 自动推导，无需手写。
+# issue_keywords：为 feedback 五分类追加中文触发词（skos:altLabel 近似）。
+
+broader:
+  python: [programming]
+  "python/asyncio": [python]
+  bug: [debugging]
+  "writing/academic": [writing]
+  "writing/de-ai": [writing]
+
+issue_keywords:
+  missing: ["缺"]

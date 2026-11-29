@@ -23,6 +23,7 @@ class Layout:
     def __init__(self, root: str | os.PathLike):
         self.root = Path(root).resolve()
         self.config = self.root / "kb-config.yaml"
+        self.ontology = self.root / "ontology.yaml"
         runtime_env = os.environ.get("HONGYAN_RUNTIME_DIR", "").strip()
         runtime = Path(runtime_env).expanduser() if runtime_env else self.root
         if not runtime.is_absolute():

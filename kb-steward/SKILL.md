@@ -32,6 +32,7 @@ description: 鸿雁（HongYan）知识库治理技能（治理/服务端）。�
 | `steward_inbox()` | 列出待裁决项与待确认候选 |
 | `steward_inbox_resolve(item_id, action, note, merged_content)` | 裁决与确认，见下表 |
 | `verify_entry(entry_id)` | stale 条目人工核验恢复 active |
+| `entry_lineage(entry_id)` | 条目前世今生（只读溯源链：条目元信息 → 来源 feedback → ledger 事件 → git 轨迹） |
 | `kb_import(source, path, subdir, dry_run)` | 导入 Obsidian 既有笔记到 feedback-inbox，跳过配置与同步目录 |
 | `kb_export(target, direction, dry_run)` | feishu-feedback、feishu、ima、obsidian、repositories（一个主库与多个同步库）、all |
 
@@ -71,4 +72,4 @@ source: "manual | feedback | import"
 
 - **入口**：`hongyan/importers/`（git 本地路径或 URL、飞书/ima 导出文件投递 connectors/*/inbox/）把存量**知识**转为 `missing` 型 feedback 记录入 `feedback-inbox/`，随后完全走同一流水线（保证单入口）。
 - **出口**：`kb_export(target=feishu)` 把 `knowledge/` 推送正式飞书知识库空间（按 domain 建节点，按 `updated` 增量更新，stale/archived 标题加【已下线】）；`kb_export(target=ima)` 生成 ima outbox 导入包；`kb_export(target=obsidian)` 同步本地 Vault 的专属目录。均供 TRAE / WorkBuddy / DSH 等客户端消费。
-- 飞书鉴权：`FEISHU_APP_ID` / `FEISHU_APP_SECRET` 环境变量；空间 id 配在 `kb-config.yaml`。
+- 飞书鉴权（SPEC v2.2）：app 凭据只存在于 feishu_router 进程；本进程只持 `FEISHU_ROUTER_ACCESS_KEY`。清单为飞书仓库配 `project_id`，空间由 router 路由解析（见 `.env.example` 与 `docs/live-credentials.md`）。

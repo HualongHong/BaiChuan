@@ -72,20 +72,12 @@ python3 -m hongyan.validate knowledge/ candidates/
 python3 -c "import sys; sys.path.insert(0,'.'); from hongyan.importers.git import import_git; print(import_git('.', '/path/to/old-kb-repo', dry_run=True))"
 ```
 
-## 飞书配置
+## 飞书配置（SPEC v2.2）
 
-1. 在飞书开放平台创建企业自建应用，开通权限：`wiki:wiki`（知识空间读写）、`docx:document`（文档读写）、`drive:drive`（导入导出）；发布并获取 `App ID / App Secret`。
-2. 设置环境变量（可写入客户端 MCP 配置的 `env` 字段）：
-
-   ```bash
-   export FEISHU_APP_ID=cli_xxx
-   export FEISHU_APP_SECRET=xxx
-   ```
-
-3. 在 `kb-config.yaml` 填写：
-   - `feishu.feedback_space_id`：feedback 专用文件夹（wiki 空间 id，形如 `75xxxxxx`）；
-   - `feishu.knowledge_space_id`：正式知识库空间（供 TRAE / workbuddy 消费）。
-4. 未配置 space id 时，推送/拉取/导出会明确提示并跳过，不影响本地治理流程。
+1. 在飞书开放平台创建企业自建应用，开通权限：`wiki:wiki`（知识空间读写）、`docx:document`（文档读写）、`wiki:node:update`（标题更新）、`drive:drive`（导入导出）；发布。
+2. **app 凭据只注入 feishu_router 进程**（`FEISHU_APP_ID` / `FEISHU_APP_SECRET`，经 stdin 或环境变量，不落盘）；hongyan/kb-steward/kb-feedback 进程不接触 app 凭据，只持 router 签发的 `FEISHU_ROUTER_ACCESS_KEY`（见 `.env.example`）。
+3. 在 `HONGYAN_KB_REPOSITORIES` 清单为飞书仓库填 `project_id`（router 注册表项目标识）；`space_id` 可选，缺省由 router 路由解析。feedback 存储在项目 wiki 空间的 `feedback（鸿雁）` 父节点下。
+4. 未配置飞书仓库时，推送/拉取/导出会明确提示并跳过，不影响本地治理流程。
 
 密钥只通过环境变量注入，不要写入 `kb-config.yaml` 或 MCP 配置模板。`.env`、常见私钥文件、本地 MCP 配置、`feedback-inbox/` 与 `connectors/*/inbox/` 的暂存内容均已加入 `.gitignore`；裁决队列也不会复制反馈的 `raw_context` 原文。
 

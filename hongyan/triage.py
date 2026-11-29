@@ -34,19 +34,26 @@ def _default_type(cfg: dict, domain: str) -> str:
     return (cfg["triage"].get("domain_type") or {}).get(domain, "domain-knowledge")
 
 
-_ONTO_CACHE: dict[str, "object"] = {}
+def _ontology_for(root) -> "object":
+    """工作区词表（ontology.yaml 主 + kb-config 覆盖；加载期物化、带缓存）。"""
+    from . import ontology as onto_mod
+
+    return onto_mod.load(root)
 
 
-def _ontology_for(cfg: dict):
-    """按 cfg 的 ontology 节构造/复用词表（闭包物化一次，反复用缓存）。"""
-    from .ontology import Ontology
+def _domain_covered_tags(root, domain: str) -> list[str]:
+    """该 domain 下既有条目（含候选）的全部标签：缺口推理的"已覆盖"侧。"""
+    from .entries import iter_entries, read_entry
 
-    key = json.dumps(cfg.get("ontology") or {}, sort_keys=True, ensure_ascii=False)
-    onto = _ONTO_CACHE.get(key)
-    if onto is None:
-        onto = Ontology.from_config(cfg)
-        _ONTO_CACHE[key] = onto
-    return onto
+    tags: list[str] = []
+    for path in iter_entries(root, subdirs=("knowledge", "candidates")):
+        try:
+            fm, _body = read_entry(path)
+        except Exception:
+            continue
+        if str(fm.get("domain", "")) == domain:
+            tags.extend(str(t) for t in (fm.get("tags") or []))
+    return tags
 
 
 def _review_item(lay: Layout, kind: str, title: str, payload: dict) -> Path:
@@ -122,7 +129,7 @@ def run_triage(root: str | Path, dry_run: bool = True) -> dict:
             "title": title,
             "type": _default_type(cfg, domain),
             "domain": domain,
-            "tags": _ontology_for(cfg).expand(
+            "tags": _ontology_for(root).expand(
                 [w for w in (cfg["triage"].get("domain_hints", {}).get(domain) or [])[:3]]
             ) or [domain.split("/")[0]],
             "created": today(),
@@ -134,6 +141,14 @@ def run_triage(root: str | Path, dry_run: bool = True) -> dict:
         }
         if issue != "missing":
             fm["supersedes"] = rec.get("target_entry", "")
+        else:
+            # 缺口推理（SKOS 词表）：反馈暗示的概念闭包里，知识库尚未覆盖的层。
+            # 例：coding 域 hints=[代码,函数,bug]，既有条目无人覆盖 debugging
+            #     → gap=[debugging]，给确认人/导出 consumer 一个分派提示。
+            gap = _ontology_for(root).gap_concepts(
+                fm["tags"], _domain_covered_tags(root, domain))
+            if gap:
+                fm["gap"] = gap
 
         target_path = lay.candidates / domain.replace("/", "__") / name
         summary["candidates"].append(str(target_path.relative_to(lay.runtime)))

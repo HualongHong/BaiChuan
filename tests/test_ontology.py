@@ -105,3 +105,82 @@ def test_triage_candidate_tags_include_ancestors(repo, make_feedback):
     # kb-config.yaml ontology.broader: bug -> debugging（coding 域前三个提示词
     # 是 代码/函数/bug）；候选标签自动带上祖先 debugging
     assert "bug" in fm["tags"] and "debugging" in fm["tags"]
+
+
+# ----------------------------------------------------------------------
+# 外置词表（ontology.yaml）与反向边
+# ----------------------------------------------------------------------
+
+def test_narrower_and_descendants_derived():
+    onto = Ontology(broader={"python/asyncio": ["python"], "python": ["programming"]})
+    assert onto.narrower("python") == {"python/asyncio"}
+    assert onto.descendants("programming") == {"python", "python/asyncio"}
+    assert onto.narrower("unknown") == set()
+
+
+def test_roots_are_top_level():
+    onto = Ontology(broader={"python/asyncio": ["python"], "python": ["programming"],
+                             "git": ["tooling"]})
+    assert onto.roots() == ["programming", "tooling"]
+
+
+def test_merge_appends_without_overriding():
+    base = Ontology(broader={"python": ["programming"]})
+    override = Ontology(broader={"python": ["engineering"], "rust": ["programming"]})
+    merged = base.merge(override)
+    # 既有父级不被覆盖，新层级并入
+    assert merged.closure("python") == {"python", "programming", "engineering"}
+    assert merged.closure("rust") == {"rust", "programming"}
+
+
+def test_load_workspace_merges_yaml_and_kb_config(repo):
+    from hongyan.ontology import load
+
+    onto = load(repo)
+    # ontology.yaml（仓库根）：bug -> debugging；kb-config 无 ontology 节
+    assert onto.closure("bug") == {"bug", "debugging"}
+    # 缓存：同内容第二次返回同一实例
+    assert load(repo) is onto
+
+
+def test_load_workspace_kb_config_override(tmp_path):
+    from hongyan.ontology import load
+
+    (tmp_path / "kb-config.yaml").write_text(
+        "schema_version: kb-v1\n"
+        "ontology:\n"
+        "  broader:\n"
+        "    go: [programming]\n",
+        encoding="utf-8")
+    onto = load(tmp_path)
+    assert onto.closure("go") == {"go", "programming"}  # kb-config 覆盖层生效
+    assert onto.closure("unknown") == {"unknown"}
+
+
+# ----------------------------------------------------------------------
+# 缺口推理（missing 反馈分派）
+# ----------------------------------------------------------------------
+
+def test_gap_concepts_implied_minus_covered():
+    onto = Ontology(broader={"python/asyncio": ["python"], "python": ["programming"]})
+    gap = onto.gap_concepts(["python/asyncio"], ["python"])
+    assert gap == ["python/asyncio"]  # programming 已被 python 的闭包覆盖
+
+
+def test_gap_concepts_empty_when_covered():
+    onto = Ontology(broader={"python": ["programming"]})
+    assert onto.gap_concepts(["python"], ["python"]) == []
+
+
+def test_triage_missing_feedback_records_gap(repo, make_feedback):
+    from hongyan.entries import read_entry
+    from hongyan.triage import run_triage
+
+    make_feedback(issue="missing", scenario="python 函数报错缺少示例")
+    run_triage(repo, dry_run=False)
+    candidates = list((repo / "candidates").rglob("*.md"))
+    assert candidates
+    fm, _body = read_entry(candidates[0])
+    # ontology.yaml: bug -> debugging；知识库为空 → 概念全部缺口
+    assert "debugging" in fm.get("gap", [])
+    assert "bug" in fm["gap"]

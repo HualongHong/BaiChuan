@@ -58,6 +58,13 @@ class Ontology:
                 if parent not in slot:
                     slot.append(parent)
         self._broader = merged
+        narrower: dict[str, list[str]] = {}
+        for child, parents in merged.items():
+            for parent in parents:
+                slot = narrower.setdefault(parent, [])
+                if child not in slot:
+                    slot.append(child)
+        self._narrower = narrower
         keywords = {issue: list(spec["keywords"]) for issue, spec in ISSUE_SCHEME.items()}
         for issue, words in (issue_keywords or {}).items():
             if issue in keywords:
@@ -103,6 +110,27 @@ class Ontology:
         return [t for t in items
                 if not any(t != other and t in closures[other] for other in items)]
 
+    # ---- 反向边（skos:narrower，由 broader 自动推导）--------------------
+    def narrower(self, tag: str) -> frozenset[str]:
+        """tag 的直接下级（skos:narrower）。未知标签返回空集。"""
+        return frozenset(self._narrower.get(tag, ()))
+
+    def descendants(self, tag: str) -> frozenset[str]:
+        """tag 的全部下级（传递闭包，不含自身）。环安全。"""
+        seen: set[str] = set()
+        stack = list(self._narrower.get(tag, ()))
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            stack.extend(self._narrower.get(current, ()))
+        return frozenset(seen)
+
+    def roots(self) -> list[str]:
+        """没有任何上级的概念（词表顶层），排序返回。"""
+        return sorted(t for t in self._closure if not self._broader.get(t))
+
     # ---- feedback 分类 -------------------------------------------------
     def classify_feedback(self, text: str) -> str:
         """数据驱动的五分类：按 ISSUE_TYPES 优先级命中关键词；缺省 ambiguity。"""
@@ -122,6 +150,102 @@ class Ontology:
         keywords = {str(k): [str(w) for w in (v or [])]
                     for k, v in (onto.get("issue_keywords") or {}).items()}
         return cls(broader=broader, issue_keywords=keywords)
+
+    @classmethod
+    def from_yaml(cls, text: str | None) -> "Ontology":
+        """独立词表文件 ontology.yaml（SKOS 概念的归属地）。
+
+        格式与 kb-config 的 ontology 节相同；文件缺失/空时返回默认词表。
+        """
+        if not text or not text.strip():
+            return cls()
+        import yaml
+
+        data = yaml.safe_load(text) or {}
+        if not isinstance(data, dict):
+            raise ValueError("ontology.yaml 必须是 YAML 映射")
+        return cls(
+            broader={str(k): [str(p) for p in (v or [])]
+                     for k, v in (data.get("broader") or {}).items()},
+            issue_keywords={str(k): [str(w) for w in (v or [])]
+                            for k, v in (data.get("issue_keywords") or {}).items()},
+        )
+
+    def merge(self, other: "Ontology") -> "Ontology":
+        """合并另一词表：other 的层级与扩词并入自身（去重追加，不覆盖既有）。
+
+        kb-config 的 ontology 节作为项目级覆盖层：
+        from_workspace = ontology.yaml.merge(kb-config)。"""
+        broader = {k: list(v) for k, v in self._broader.items()}
+        for child, parents in other._broader.items():
+            slot = broader.setdefault(child, [])
+            for parent in parents:
+                if parent not in slot:
+                    slot.append(parent)
+        keywords = {k: list(v) for k, v in self._keywords.items()}
+        for issue, words in other._keywords.items():
+            slot = keywords.setdefault(issue, [])
+            for word in words:
+                if word not in slot:
+                    slot.append(word)
+        return _rebuild(broader, keywords)
+
+    # ---- 缺口推理 -------------------------------------------------------
+    def gap_concepts(self, implied: Iterable[str],
+                     covered: Iterable[str]) -> list[str]:
+        """implied 概念的闭包中尚未被 covered 闭包覆盖的部分（排序列表）。
+
+        missing 反馈的分派依据：反馈暗示的概念空间里，知识库还缺哪一层。
+        """
+        implied_closure: set[str] = set()
+        for tag in implied or []:
+            implied_closure |= self.closure(tag)
+        covered_closure: set[str] = set()
+        for tag in covered or []:
+            covered_closure |= self.closure(tag)
+        return sorted(implied_closure - covered_closure)
+
+
+def _rebuild(broader: dict, keywords: dict) -> "Ontology":
+    onto = Ontology()
+    onto._broader = {k: list(v) for k, v in broader.items()}
+    narrower: dict[str, list[str]] = {}
+    for child, parents in onto._broader.items():
+        for parent in parents:
+            narrower.setdefault(parent, []).append(child)
+    onto._narrower = narrower
+    onto._keywords = {k: list(v) for k, v in keywords.items()}
+    nodes = set(onto._broader) | {p for ps in onto._broader.values() for p in ps}
+    onto._closure = {node: frozenset(onto._walk(node)) for node in nodes}
+    return onto
+
+
+_workspace_cache: dict[str, "Ontology"] = {}
+
+
+def load(root) -> Ontology:
+    """工作区词表：ontology.yaml（主）.merge(kb-config ontology 节)（项目覆盖）。
+
+    按 (ontology.yaml 内容, kb-config ontology 节) 缓存，同一工作区只物化一次。
+    """
+    import json as _json
+    from pathlib import Path as _P
+
+    from .paths import Layout
+
+    lay = Layout(_P(str(root)))
+    text = lay.ontology.read_text(encoding="utf-8") if lay.ontology.is_file() else ""
+    cfg = {}
+    if lay.config.is_file():
+        import yaml
+
+        cfg = (yaml.safe_load(lay.config.read_text(encoding="utf-8")) or {}).get("ontology") or {}
+    key = _json.dumps({"file": text, "cfg": cfg}, sort_keys=True, ensure_ascii=False)
+    onto = _workspace_cache.get(key)
+    if onto is None:
+        onto = Ontology.from_yaml(text).merge(Ontology.from_config({"ontology": cfg}))
+        _workspace_cache[key] = onto
+    return onto
 
 
 _default: Ontology | None = None

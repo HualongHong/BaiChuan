@@ -41,17 +41,9 @@ triage:
 # 冲突检测：非字面相似度阈值（0-1，归一化 3-gram Jaccard）
 conflict_similarity_threshold: 0.6
 
-# 轻量应用本体（SKOS 风格，hongyan/ontology.py）：
-# broader 是标签层级（键为下级概念，值是上级列表）；闭包在加载期物化，
-# 运行时 O(1) 查找。triage 生成的候选标签会自动带上全部祖先标签。
-# issue_keywords 可为 feedback 五分类追加触发词（不改代码即可扩词）。
-ontology:
-  broader:
-    python: [programming]
-    "python/asyncio": [python]
-    bug: [debugging]
-  issue_keywords:
-    missing: ["缺"]
+# 轻量应用本体：词表归属地在仓库根 ontology.yaml（SKOS 风格，见文件头注释）。
+# 此处如需项目级覆盖，可加 ontology: 节（broader / issue_keywords），
+# 合并语义为去重追加，不覆盖 ontology.yaml 的既有父级。
 
 # 飞书（可选；空字符串 = 未配置，对应工具明确报错并跳过）
 # feedback_space_id：feedback 专用文件夹（推送即时、维护时拉取；团队外成员在此提交）
