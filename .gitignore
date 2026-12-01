@@ -32,6 +32,8 @@ service-account*.json
 router.db*
 
 # 本机运行工作区不属于技能套件；由 BAICHUAN_RUNTIME_DIR 指定或按需创建
+# dev-docs/ 存放开发进程相关临时文档，可能含敏感信息，整体不上传
+/dev-docs/
 /archive/
 /candidates/
 /feedback-inbox/
