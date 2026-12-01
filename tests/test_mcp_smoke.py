@@ -146,3 +146,20 @@ def test_kb_steward_server(repo):
         assert "[ima]" in r["result"]["content"][0]["text"]
     finally:
         client.close()
+
+
+def test_steward_run_dry_false_returns_within_timeout(repo):
+    """BUG-001 行为回归：MCP 宿主以 stdin=PIPE 起服务端（JsonRpcClient 即如此，
+    写端常驻、永不 EOF）。修复前 git 子进程继承该管道死等 EOF，
+    steward_run(dry_run=false) 挂死到宿主超时；修复后必须限时返回。"""
+    client = JsonRpcClient("kb-steward/server.py", repo)
+    try:
+        _handshake(client)
+        r = client.request("tools/call", {
+            "name": "steward_run",
+            "arguments": {"scope": "duplicates", "dry_run": False},
+        }, timeout=30)
+        text = r["result"]["content"][0]["text"]
+        assert "steward_run 完成" in text and "dry_run=False" in text
+    finally:
+        client.close()

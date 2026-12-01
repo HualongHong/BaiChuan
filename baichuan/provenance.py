@@ -13,10 +13,10 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 from .entries import iter_entries, read_entry, rel
+from .gitutil import run_git
 from . import feedback as fbmod
 from .paths import Layout
 from .security import redact_sensitive
@@ -71,10 +71,9 @@ def _git_history(root: Path, path: Path, limit: int = 20) -> list[dict]:
     """条目文件的提交轨迹；非 git 环境/失败时返回空列表（不抛错）。"""
     try:
         rel_path = rel(root, path)
-        out = subprocess.run(
-            ["git", "log", f"-{limit}", "--format=%H|%h|%ad|%an|%s",
-             "--date=short", "--", rel_path],
-            cwd=root, capture_output=True, text=True, timeout=15)
+        out = run_git(["log", f"-{limit}", "--format=%H|%h|%ad|%an|%s",
+                       "--date=short", "--", rel_path],
+                      cwd=root, check=False, timeout=15)
         if out.returncode != 0:
             return []
         history = []

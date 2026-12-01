@@ -3,25 +3,26 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
 from ..entries import iter_entries, rel
+from ..gitutil import run_git
 from ..paths import Layout
 from ..security import redact_sensitive
 
 
 def _run(args: list[str], cwd: Path | None = None) -> str:
-    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+    """args 以 "git" 开头；失败时输出脱敏后抛错。"""
+    result = run_git(list(args[1:]), cwd=cwd, check=False)
     if result.returncode != 0:
         error = redact_sensitive(result.stderr.strip())
-        raise RuntimeError(f"Git 同步命令 {args[0]} 失败: {error}")
+        raise RuntimeError(f"Git 同步命令 {args[1]} 失败: {error}")
     return result.stdout.strip()
 
 
 def _succeeds(args: list[str], cwd: Path) -> bool:
-    return subprocess.run(args, cwd=cwd, capture_output=True).returncode == 0
+    return run_git(list(args[1:]), cwd=cwd, check=False).returncode == 0
 
 
 def export_git(root: str | Path, repository: dict, dry_run: bool = True) -> dict:

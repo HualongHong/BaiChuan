@@ -7,13 +7,13 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from ..config import domains, load_config
 from ..entries import read_entry, write_entry
+from ..gitutil import run_git
 from . import kb_entry_local, ledger_local
 from .base import canonical_hash
 
@@ -31,10 +31,7 @@ def _local_git_dir(repository: dict) -> Path | None:
 
 
 def _git(args: list[str], cwd: Path) -> str:
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args[:2])} 失败: {result.stderr.strip()[:200]}")
-    return result.stdout.strip()
+    return run_git(args, cwd=cwd).stdout.strip()
 
 
 def _identity() -> list[str]:

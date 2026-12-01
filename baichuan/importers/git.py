@@ -1,11 +1,11 @@
 """Git 存量知识导入：本地路径或 https URL（clone 到临时目录）→ feedback 记录。"""
 from __future__ import annotations
 
-import subprocess
 import tempfile
 from pathlib import Path
 
 from . import import_files
+from ..gitutil import run_git
 
 AGENT = "importer-git"
 
@@ -19,8 +19,7 @@ def collect(source: str, subdir: str = "") -> list[tuple[str, str]]:
     tmp: tempfile.TemporaryDirectory | None = None
     if _looks_like_url(source):
         tmp = tempfile.TemporaryDirectory(prefix="baichuan-import-")
-        subprocess.run(["git", "clone", "--depth", "1", source, tmp.name],
-                       check=True, capture_output=True, text=True)
+        run_git(["clone", "--depth", "1", source, tmp.name])
         base = Path(tmp.name)
     else:
         base = Path(source).resolve()
