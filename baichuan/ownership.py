@@ -76,3 +76,33 @@ def filter_entries(entries: list[dict], project_id: str, cfg: dict) -> tuple[lis
         owner = entry_project(fm, cfg)
         (hits if owner == project_id else unowned if owner is None else []).append(fm)
     return hits, unowned
+
+
+def repo_owns_entry(repo: dict, fm: dict, cfg: dict, *, unowned_default: bool = False) -> bool:
+    """仓库是否拥有该条目（反馈 ⑤：防跨项目串库；仅 feishu/bitable 消费）。
+
+    规则：
+    - 仓库声明 domains → 条目的 domain 在列表中（显式声明最优先）；
+    - 否则条目有归属 → 归属项目 == 仓库 project_id；
+    - 条目无归属 → 由 unowned_default 决定（同步路径 = 是否默认目标仓库，
+      默认导出路径恒 True）。
+    """
+    domains_decl = repo.get("domains") or []
+    if domains_decl:
+        return str(fm.get("domain") or "") in domains_decl
+    owner = entry_project(fm, cfg)
+    if owner:
+        return owner == str(repo.get("project_id") or "").strip()
+    return unowned_default
+
+
+def owned_entry_ids(root, cfg: dict, repo: dict, *, unowned_default: bool = False) -> set[str]:
+    """knowledge/ 下该仓库拥有的条目 id 集合。"""
+    from .entries import iter_entries, read_entry
+
+    ids: set[str] = set()
+    for p in iter_entries(root, subdirs=("knowledge",)):
+        fm, _body = read_entry(p)
+        if repo_owns_entry(repo, fm, cfg, unowned_default=unowned_default):
+            ids.add(str(fm.get("id") or p.stem))
+    return ids

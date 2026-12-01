@@ -16,7 +16,8 @@ def _feishu_repo(name="fs", carriers=None):
         carriers = {"kb_entry": "push"}
     return {"name": name, "role": "sync", "type": "feishu", "space_id": "space_kb",
             "project_id": "proj_kb", "url": "", "vault": "", "managed_dir": "Baichuan",
-            "enabled": True, "carriers": carriers, "authority": []}
+            "enabled": True, "carriers": carriers, "authority": [],
+            "_default_target": True}  # sync_knowledge 的标注：无归属条目落入默认目标
 
 
 def test_feishu_first_push_then_skip(ws, tmp_path):

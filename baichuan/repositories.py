@@ -133,6 +133,12 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
                      "carriers": carriers, "authority": authority,
                      "carriers_explicit": carriers_explicit,
                      "project_id": str(repo.get("project_id", "")).strip()})
+        domains_decl = repo.get("domains")
+        if domains_decl is not None:
+            if (not isinstance(domains_decl, list) or not domains_decl
+                    or not all(isinstance(d, str) and d.strip() for d in domains_decl)):
+                raise ValueError(f"仓库 {name} 的 domains 必须是非空字符串数组")
+            repo["domains"] = sorted({d.strip() for d in domains_decl})
         repositories.append(repo)
         names.add(name)
 

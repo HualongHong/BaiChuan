@@ -27,7 +27,8 @@ def _research_repos(remote, hub):
     return [
         {"name": "feishu-primary", "role": "primary", "type": "feishu",
          "space_id": "space_kb", "project_id": "proj_kb", "url": "",
-         "carriers": {"kb_entry": "push"}},
+         "carriers": {"kb_entry": "push"},
+         "_default_target": True},  # sync_knowledge 的标注：无归属条目落入默认目标
         {"name": "github-mirror", "role": "sync", "type": "git", "url": remote,
          "carriers": {"kb_entry": "both", "ledger_state": "both"},
          "authority": ["kb_entry", "ledger_state"]},

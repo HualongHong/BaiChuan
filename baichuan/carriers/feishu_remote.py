@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..carriers.router_client import RouterClient
+from ..config import load_config
 from ..paths import Layout
 from . import kb_entry_local, ledger_local
 
@@ -49,7 +50,16 @@ class FeishuKbDriver:
     def local_hashes(self, root, repository: dict, carrier: str) -> dict[str, str]:
         if carrier != "kb_entry":
             raise ValueError(f"feishu 驱动不支持载体: {carrier}")
-        return kb_entry_local.local_hashes(root)
+        hashes = kb_entry_local.local_hashes(root)
+        if repository.get("type") in ("feishu", "bitable"):
+            # 反馈 ⑤：按归属表过滤，防止 A 项目条目被推入 B 项目空间
+            from ..ownership import owned_entry_ids
+
+            cfg = load_config(root)
+            keep = owned_entry_ids(root, cfg, repository,
+                                   unowned_default=bool(repository.get("_default_target")))
+            return {k: v for k, v in hashes.items() if k in keep}
+        return hashes
 
     def fetch_local(self, root, repository: dict, carrier: str, key: str):
         if carrier == "kb_entry":

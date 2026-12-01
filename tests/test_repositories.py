@@ -80,3 +80,18 @@ def test_feishu_repo_kb_url_accepted():
         {"name": "b", "type": "git", "url": "https://example.com/b.git"},
     ])
     assert repositories[0]["url"] == "https://example.feishu.cn/wiki/741203"
+
+
+def test_repo_domains_field_validation():
+    repositories = parse_repositories([
+        {"name": "a", "type": "feishu", "project_id": "pa", "domains": ["coding", " thesis/a "]},
+        {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+    ])
+    assert repositories[0]["domains"] == ["coding", "thesis/a"]
+
+    for bad in ([], "coding", ["coding", ""]):
+        with pytest.raises(ValueError, match="domains"):
+            parse_repositories([
+                {"name": "a", "type": "feishu", "project_id": "pa", "domains": bad},
+                {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+            ])

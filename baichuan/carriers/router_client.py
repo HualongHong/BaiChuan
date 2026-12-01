@@ -54,6 +54,11 @@ class RouterClient:
         return str(self._repository.get("name") or "")
 
     @property
+    def repository(self) -> dict:
+        """构造本客户端的仓库清单项（导出层读取归属声明用）。"""
+        return self._repository
+
+    @property
     def project_id(self) -> str:
         return self._project_id
 

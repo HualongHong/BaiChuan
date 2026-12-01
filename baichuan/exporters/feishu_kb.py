@@ -73,7 +73,13 @@ def push_one(client: RouterClient, sid: str, kb: dict, dom_nodes: dict,
 
 
 def export_kb(root: str | Path, client: RouterClient, cfg: dict,
-              dry_run: bool = True, state_key: str = "kb") -> dict:
+              dry_run: bool = True, state_key: str = "kb",
+              unowned_default: bool = True) -> dict:
+    """导出 knowledge/ → 飞书 wiki。
+
+    unowned_default：无归属条目是否落入本仓库。多仓库同步时由调用方按
+    「是否默认目标仓库」传入（反馈 ⑤）；standalone/默认导出传 True。
+    """
     lay = Layout(root)
     # 空间权威来源：router 路由（仓库声明或 resolve_route）；cfg 里的
     # knowledge_space_id 仅作陈旧配置的交叉校验（require_space 内比对）。
@@ -84,9 +90,18 @@ def export_kb(root: str | Path, client: RouterClient, cfg: dict,
     kb: dict = state.setdefault(state_key, {})
     dom_nodes: dict = state.setdefault(f"{state_key}_domains", {})
 
-    plan = {"created": [], "updated": [], "skipped": [], "offline": [], "dry_run": dry_run}
+    plan = {"created": [], "updated": [], "skipped": [], "offline": [],
+            "skipped_by_ownership": [], "dry_run": dry_run}
+    repo = client.repository
     for p in iter_entries(root, subdirs=("knowledge",)):
         fm, body = read_entry(p)
+        # 反馈 ⑤：默认导出同样按归属表过滤（client 即默认目标，无归属条目
+        # 落到此处）；被过滤条目计数报告，不允许静默。
+        from ..ownership import repo_owns_entry
+
+        if not repo_owns_entry(repo, fm, cfg, unowned_default=unowned_default):
+            plan["skipped_by_ownership"].append(fm.get("id", ""))
+            continue
         action = push_one(client, sid, kb, dom_nodes, fm, body, dry_run)
         plan["created" if action == "created"
              else "offline" if action == "offline"

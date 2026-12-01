@@ -87,3 +87,20 @@ def test_filter_entries_splits_hits_and_unowned(tmp_path):
     hits, unowned = filter_entries(entries, "proj_001", cfg)
     assert [e["id"] for e in hits] == ["kb_0000000000a1", "kb_0000000000d1"]
     assert [e["id"] for e in unowned] == ["kb_0000000000c1"]
+
+
+def test_repo_owns_entry_rules(tmp_path):
+    from baichuan.ownership import repo_owns_entry
+
+    cfg = _cfg(tmp_path)
+    repo = {"name": "r1", "project_id": "proj_001"}
+    assert repo_owns_entry(repo, {"project": "proj_001"}, cfg)
+    assert not repo_owns_entry(repo, {"project": "proj_002"}, cfg)
+    # 无归属：默认不接收，unowned_default=True（默认目标仓库）才接收
+    assert not repo_owns_entry(repo, {"domain": "thesis/b"}, cfg)
+    assert repo_owns_entry(repo, {"domain": "thesis/b"}, cfg, unowned_default=True)
+
+    # domains 显式声明优先于条目级归属
+    repo_d = {"name": "r2", "project_id": "proj_001", "domains": ["thesis/a"]}
+    assert repo_owns_entry(repo_d, {"domain": "thesis/a", "project": "proj_999"}, cfg)
+    assert not repo_owns_entry(repo_d, {"domain": "thesis/b"}, cfg)

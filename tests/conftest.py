@@ -229,6 +229,9 @@ class FakeRouterClient:
     def __init__(self, space_id: str = "space_test", project_id: str = "proj_test"):
         self._space_id = space_id
         self._project_id = project_id
+        # 对齐 RouterClient 契约：导出层读取仓库归属声明用
+        self.repository = {"name": "fake", "type": "feishu",
+                           "space_id": space_id, "project_id": project_id}
         self.nodes: dict[str, dict] = {}      # node_token -> node
         self.docs: dict[str, list[str]] = {}  # document_id -> 行
         self.created_titles: list[str] = []

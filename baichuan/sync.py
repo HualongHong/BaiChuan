@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -65,7 +66,8 @@ def _legacy_export(root: Path, cfg: dict, repository: dict, dry_run: bool,
         target_cfg = dict(cfg)
         target_cfg["feishu"] = dict(cfg.get("feishu") or {})
         return export_kb(root, client_factory(repository), target_cfg, dry_run=dry_run,
-                         state_key=f"kb_repo_{repository['name']}")
+                         state_key=f"kb_repo_{repository['name']}",
+                         unowned_default=bool(repository.get("_default_target")))
     if repo_type == "ima":
         return export_ima(root, dry_run=dry_run, outbox_override=_ima_outbox(repository))
     if repo_type == "obsidian":
@@ -115,6 +117,19 @@ def sync_knowledge(root: str | Path, cfg: dict | None = None, dry_run: bool = Tr
         repos = [r for r in repos if r["name"] == repo]
         if not repos:
             raise ValueError(f"清单中不存在仓库: {repo}")
+    # 反馈 ⑤：标注默认目标仓库（无归属条目的去向），供 feishu/bitable
+    # 载体按归属表过滤。选择顺序与 default_client() 一致。
+    feishu_repos = [r for r in repos if r["type"] in ("feishu", "bitable") and r["enabled"]]
+    default_name = ""
+    if feishu_repos:
+        override = os.environ.get("BAICHUAN_KB_DEFAULT_REPO", "").strip()
+        if override and any(r["name"] == override for r in feishu_repos):
+            default_name = override
+        else:
+            primary = next((r for r in feishu_repos if r["role"] == "primary"), None)
+            default_name = (primary or feishu_repos[0])["name"]
+    for r in repos:
+        r["_default_target"] = r["type"] in ("feishu", "bitable") and r["name"] == default_name
     summary = {
         "primary": next((r["name"] for r in repos if r["role"] == "primary"), ""),
         "sync": [r["name"] for r in repos if r["role"] == "sync"],
