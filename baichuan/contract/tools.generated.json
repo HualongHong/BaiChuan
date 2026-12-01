@@ -24,7 +24,7 @@
     },
     {
       "name": "kb_export",
-      "description": "导出/同步：knowledge/ → 飞书、ima、Obsidian 或多仓库；feedback → 飞书专用文件夹。\n\n:param target: feishu-feedback | feishu | ima | obsidian | repositories | all\n:param direction: push | pull（仅 feishu-feedback 支持 pull=维护时拉取）\n:param dry_run: 默认 true",
+      "description": "导出/同步：knowledge/ → 飞书、ima、Obsidian 或多仓库；feedback → 飞书专用文件夹。\n\n:param target: feishu-feedback | feishu | ima | obsidian | repositories | all\n:param direction: push | pull（仅 feishu-feedback 支持 pull=维护时拉取）\n:param dry_run: 默认 true\n:param repo: 非空时 repositories/feishu-feedback 只作用于该名称仓库（显式目标）",
       "inputSchema": {
         "properties": {
           "target": {
@@ -41,6 +41,11 @@
             "default": true,
             "title": "Dry Run",
             "type": "boolean"
+          },
+          "repo": {
+            "default": "",
+            "title": "Repo",
+            "type": "string"
           }
         },
         "title": "kb_exportArguments",
@@ -49,7 +54,7 @@
     },
     {
       "name": "kb_import",
-      "description": "把外部知识导入 feedback-inbox；外部内容不直接写入候选或正式库。\n\n:param source: obsidian（笔记导入）| router_queue（经 feishu_router 消费项目消息队列）\n:param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH（router_queue 忽略）\n:param subdir: Vault 内可选子目录（router_queue 忽略）\n:param dry_run: 默认 true，只预览导入清单",
+      "description": "把外部知识导入 feedback-inbox；外部内容不直接写入候选或正式库。\n\n:param source: obsidian（笔记导入）| router_queue（经 feishu_router 消费项目消息队列）\n:param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH（router_queue 忽略）\n:param subdir: Vault 内可选子目录（router_queue 忽略）\n:param dry_run: 默认 true，只预览导入清单\n:param repo: router_queue 时只消费该名称 bitable 仓库的队列（缺省第一个启用仓库）",
       "inputSchema": {
         "properties": {
           "source": {
@@ -71,6 +76,11 @@
             "default": true,
             "title": "Dry Run",
             "type": "boolean"
+          },
+          "repo": {
+            "default": "",
+            "title": "Repo",
+            "type": "string"
           }
         },
         "title": "kb_importArguments",

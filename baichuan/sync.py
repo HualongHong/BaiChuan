@@ -100,19 +100,24 @@ def _use_carrier_engine(repository: dict) -> bool:
 
 def sync_knowledge(root: str | Path, cfg: dict | None = None, dry_run: bool = True,
                    repositories: str | list[dict] | None = None,
-                   client_factory=None) -> dict:
+                   client_factory=None, repo: str = "") -> dict:
     """同步所有启用目标；单目标失败不阻断其他目标，也不输出仓库地址。
 
     client_factory：注入测试替身用的「按仓库」工厂（入参 repository，返回
     RouterClient 替身）；缺省按仓库构造 RouterClient（经 feishu_router，
     SPEC v2.2 —— 直连 FeishuClient 已删除）。
+    repo：非空时只同步该名称的仓库（kb_export(repo=...) 显式目标）。
     """
     root = Path(root)
     cfg = cfg or cfgmod.load_config(root)
     repos = parse_repositories(repositories) if repositories is not None else load_repositories()
+    if repo:
+        repos = [r for r in repos if r["name"] == repo]
+        if not repos:
+            raise ValueError(f"清单中不存在仓库: {repo}")
     summary = {
-        "primary": next(repo["name"] for repo in repos if repo["role"] == "primary"),
-        "sync": [repo["name"] for repo in repos if repo["role"] == "sync"],
+        "primary": next((r["name"] for r in repos if r["role"] == "primary"), ""),
+        "sync": [r["name"] for r in repos if r["role"] == "sync"],
         "results": [], "failed": 0, "dry_run": dry_run,
     }
 

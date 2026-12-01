@@ -2,9 +2,13 @@
 
 v2 变更（见 SPECS/distributed-sync.md WP2）：
 - 每仓库声明 carriers: {载体: off|push|pull|both}；缺省时按 v1 旧语义推导
-  （全部已注册平台载体 = push；primary 额外获得 authority 声明）；
+  （全部已注册平台载体 = push）；
 - authority: 该仓库作为权威源的载体列表（冲突人工裁决的参考依据）；
 - 新增 host 仓库类型：真实主机为 Hub 的形态（本地路径或 file://，全载体）。
+
+role 语义（2026-12 放宽，反馈 ①）：primary 只是「默认导出目标」的标注，
+不影响同步行为与权威判定；可缺省（=sync），数量 0 或 1。
+默认目标运行时可经 BAICHUAN_KB_DEFAULT_REPO 或 kb_export(repo=...) 显式指定。
 """
 from __future__ import annotations
 
@@ -65,7 +69,7 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
             raise ValueError(f"仓库第 {index + 1} 项必须是 JSON 对象")
         repo = dict(item)
         name = str(repo.get("name", "")).strip()
-        role = str(repo.get("role", "")).strip()
+        role = str(repo.get("role", "")).strip() or "sync"  # 可缺省，缺省视作 sync
         repo_type = str(repo.get("type", "")).strip()
         if not _NAME_RE.fullmatch(name):
             raise ValueError(f"仓库名称非法: {name!r}")
@@ -124,12 +128,12 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
         names.add(name)
 
     primaries = [repo for repo in repositories if repo["role"] == "primary"]
-    if len(primaries) != 1:
-        raise ValueError("仓库清单必须且只能包含一个 primary")
+    if len(primaries) > 1:
+        raise ValueError("仓库清单只能包含一个 primary")
     if not any(repo["role"] == "sync" for repo in repositories):
         raise ValueError("仓库清单至少包含一个 sync")
-    if not primaries[0]["enabled"]:
-        raise ValueError("primary 仓库必须启用")
+    if primaries and not primaries[0]["enabled"]:
+        raise ValueError("声明了 primary 则必须启用")
     return repositories
 
 

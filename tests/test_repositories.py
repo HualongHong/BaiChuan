@@ -34,12 +34,29 @@ def test_load_repositories_from_environment():
     (lambda repos: repos[1].update(name="main"), "名称重复"),
     (lambda repos: repos[1].update(project_id=""), "缺少 project_id"),
     (lambda repos: repos[2].update(url="https://user:secret@example.com/repo.git"), "不得包含"),
+    (lambda repos: repos[0].update(enabled=False), "声明了 primary 则必须启用"),
 ])
 def test_invalid_registries_are_rejected(mutate, message):
     repositories = _registry()
     mutate(repositories)
     with pytest.raises(ValueError, match=message):
         parse_repositories(repositories)
+
+
+def test_role_defaults_to_sync():
+    repositories = parse_repositories([
+        {"name": "a", "type": "feishu", "project_id": "proj-a"},
+        {"name": "b", "type": "feishu", "project_id": "proj-b"},
+    ])
+    assert all(repo["role"] == "sync" for repo in repositories)
+
+
+def test_manifest_without_primary_is_valid():
+    repositories = parse_repositories([
+        {"name": "a", "type": "feishu", "project_id": "proj-a"},
+        {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+    ])
+    assert all(repo["role"] == "sync" for repo in repositories)
 
 
 def test_missing_registry_is_rejected():

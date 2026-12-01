@@ -103,3 +103,31 @@ def test_one_target_failure_does_not_block_other_targets(repo, make_entry):
     assert "must-not-leak" not in result["results"][0]["error"]
     assert result["results"][1]["status"] == "succeeded"
     assert (repo / "outbox/mirror/manifest.json").is_file()
+
+
+def test_sync_without_primary_and_repo_filter(repo, make_entry):
+    """反馈 ①：无 primary 清单合法；summary.primary 为空；repo= 只同步指定仓库。"""
+    from conftest import FakeRouterClient
+
+    make_entry(title="无primary条目", body="正文", eid="kb_000000000109")
+    repositories = [
+        {"name": "proj-a", "type": "feishu", "space_id": "sa", "project_id": "pa"},
+        {"name": "proj-b", "type": "feishu", "space_id": "sb", "project_id": "pb"},
+    ]
+    fakes = {"proj-a": FakeRouterClient(space_id="sa", project_id="pa"),
+             "proj-b": FakeRouterClient(space_id="sb", project_id="pb")}
+
+    result = sync_knowledge(repo, dry_run=False, repositories=repositories,
+                            client_factory=lambda r: fakes[r["name"]])
+    assert result["primary"] == ""
+    assert result["failed"] == 0
+    assert {item["name"] for item in result["results"]} == {"proj-a", "proj-b"}
+
+    again = sync_knowledge(repo, dry_run=False, repositories=repositories,
+                           client_factory=lambda r: fakes[r["name"]], repo="proj-b")
+    assert [item["name"] for item in again["results"]] == ["proj-b"]
+
+    import pytest
+    with pytest.raises(ValueError, match="不存在仓库"):
+        sync_knowledge(repo, dry_run=False, repositories=repositories,
+                       client_factory=lambda r: fakes[r["name"]], repo="nope")

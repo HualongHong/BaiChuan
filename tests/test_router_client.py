@@ -164,3 +164,47 @@ def test_bridge_port_call_is_loop_aware(monkeypatch):
 
     assert asyncio.run(main()) == "ok"
     assert port._call(object()) == "ok"  # 无循环 → 原路径
+
+
+def _set_manifest(monkeypatch, manifest):
+    import json as _json
+
+    monkeypatch.setenv("BAICHUAN_KB_REPOSITORIES", _json.dumps(manifest))
+    monkeypatch.setenv("FEISHU_ROUTER_ACCESS_KEY", "test-key")
+    monkeypatch.delenv("BAICHUAN_KB_DEFAULT_REPO", raising=False)
+
+
+def test_default_client_prefers_primary(monkeypatch):
+    from baichuan.carriers.router_client import default_client
+
+    _set_manifest(monkeypatch, [
+        {"name": "proj-a", "type": "feishu", "project_id": "pa"},
+        {"name": "proj-b", "role": "primary", "type": "feishu", "project_id": "pb"},
+    ])
+    assert default_client().repo_name == "proj-b"
+
+
+def test_default_client_falls_back_to_first_enabled_without_primary(monkeypatch):
+    from baichuan.carriers.router_client import default_client
+
+    _set_manifest(monkeypatch, [
+        {"name": "proj-a", "type": "feishu", "project_id": "pa"},
+        {"name": "proj-b", "type": "feishu", "project_id": "pb"},
+    ])
+    assert default_client().repo_name == "proj-a"
+
+
+def test_default_client_env_override_and_bad_name(monkeypatch):
+    import pytest
+
+    from baichuan.carriers.router_client import FeishuError, default_client
+
+    _set_manifest(monkeypatch, [
+        {"name": "proj-a", "type": "feishu", "project_id": "pa"},
+        {"name": "proj-b", "type": "feishu", "project_id": "pb"},
+    ])
+    monkeypatch.setenv("BAICHUAN_KB_DEFAULT_REPO", "proj-b")
+    assert default_client().repo_name == "proj-b"
+    monkeypatch.setenv("BAICHUAN_KB_DEFAULT_REPO", "nope")
+    with pytest.raises(FeishuError, match="未匹配"):
+        default_client()

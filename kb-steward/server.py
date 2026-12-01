@@ -397,13 +397,15 @@ def entry_lineage(entry_id: str) -> str:
 
 
 @mcp.tool()
-def kb_import(source: str = "obsidian", path: str = "", subdir: str = "", dry_run: bool = True) -> str:
+def kb_import(source: str = "obsidian", path: str = "", subdir: str = "",
+              dry_run: bool = True, repo: str = "") -> str:
     """把外部知识导入 feedback-inbox；外部内容不直接写入候选或正式库。
 
     :param source: obsidian（笔记导入）| router_queue（经 feishu_router 消费项目消息队列）
     :param path: Obsidian Vault 路径；空值读取 OBSIDIAN_VAULT_PATH（router_queue 忽略）
     :param subdir: Vault 内可选子目录（router_queue 忽略）
     :param dry_run: 默认 true，只预览导入清单
+    :param repo: router_queue 时只消费该名称 bitable 仓库的队列（缺省第一个启用仓库）
     """
     if source == "router_queue":
         try:
@@ -413,6 +415,8 @@ def kb_import(source: str = "obsidian", path: str = "", subdir: str = "", dry_ru
 
             repos = [r for r in load_repositories()
                      if r["type"] == "bitable" and r.get("enabled", True)]
+            if repo:
+                repos = [r for r in repos if r["name"] == repo]
             if not repos:
                 return "错误：未配置启用的 bitable 仓库（BAICHUAN_KB_REPOSITORIES 清单）"
             report = consume_router_queue(ROOT, repos[0], make_port(repos[0]),
@@ -430,12 +434,14 @@ def kb_import(source: str = "obsidian", path: str = "", subdir: str = "", dry_ru
 
 
 @mcp.tool()
-def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True) -> str:
+def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True,
+              repo: str = "") -> str:
     """导出/同步：knowledge/ → 飞书、ima、Obsidian 或多仓库；feedback → 飞书专用文件夹。
 
     :param target: feishu-feedback | feishu | ima | obsidian | repositories | all
     :param direction: push | pull（仅 feishu-feedback 支持 pull=维护时拉取）
     :param dry_run: 默认 true
+    :param repo: 非空时 repositories/feishu-feedback 只作用于该名称仓库（显式目标）
     """
     cfg = cfgmod.load_config(ROOT)
     LAY.ensure()
@@ -475,7 +481,7 @@ def kb_export(target: str = "all", direction: str = "push", dry_run: bool = True
 
     def do_repositories() -> None:
         try:
-            r = syncer.sync_knowledge(ROOT, cfg, dry_run=dry_run)
+            r = syncer.sync_knowledge(ROOT, cfg, dry_run=dry_run, repo=repo)
             out.append(f"[repositories] {json.dumps(r, ensure_ascii=False)[:1200]}")
         except Exception as e:
             out.append(f"[repositories] 配置/同步失败: {redact_sensitive(str(e))}")

@@ -47,6 +47,12 @@ class RouterClient:
         self._route: dict | None = None
 
     # ---- 基础 --------------------------------------------------------
+
+    @property
+    def repo_name(self) -> str:
+        """选中仓库名（默认目标回显，反馈 ①：避免默认客户端静默指错仓库）。"""
+        return str(self._repository.get("name") or "")
+
     @property
     def project_id(self) -> str:
         return self._project_id
@@ -126,11 +132,17 @@ class RouterClient:
 
 
 def default_client() -> RouterClient:
-    """按 BAICHUAN_KB_REPOSITORIES 清单构造默认飞书客户端（primary feishu 仓库）。
+    """按 BAICHUAN_KB_REPOSITORIES 清单构造默认飞书客户端。
 
     SPEC v2.2：飞书访问统一经 router；清单未配置启用的 feishu 仓库时抛错
     （失败关闭，不静默跳过）。
+
+    选择顺序（反馈 ①）：BAICHUAN_KB_DEFAULT_REPO > primary > 第一个启用的
+    feishu 仓库。primary 已降级为「默认目标」标注，不再影响其他行为；
+    选中仓库名经 ``RouterClient.repo_name`` 回显，避免默认目标静默指错。
     """
+    import os
+
     from ..repositories import load_repositories
 
     repos = [r for r in load_repositories()
@@ -139,5 +151,13 @@ def default_client() -> RouterClient:
         raise FeishuError(
             "未配置启用的 feishu 仓库（BAICHUAN_KB_REPOSITORIES）："
             "飞书操作需要 router 项目标识 project_id")
-    repos.sort(key=lambda r: r["role"] != "primary")
-    return RouterClient(repos[0])
+    override = os.environ.get("BAICHUAN_KB_DEFAULT_REPO", "").strip()
+    if override:
+        selected = next((r for r in repos if r["name"] == override), None)
+        if selected is None:
+            names = ", ".join(r["name"] for r in repos)
+            raise FeishuError(
+                f"BAICHUAN_KB_DEFAULT_REPO={override!r} 未匹配启用的 feishu 仓库（可选: {names}）")
+    else:
+        selected = next((r for r in repos if r["role"] == "primary"), None) or repos[0]
+    return RouterClient(selected)
