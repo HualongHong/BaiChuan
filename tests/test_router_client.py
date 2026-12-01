@@ -140,3 +140,27 @@ def test_router_client_delegates_wiki_ops():
     client.docx_append_text("doc1", ["a"])
     assert client.docx_read("doc1") == "内容"
     assert calls == [("create", "p1", "标题", "nd0"), ("append", "doc1", ("a",))]
+
+
+def test_bridge_port_call_is_loop_aware(monkeypatch):
+    """BUG-002：MCP 服务端的事件循环线程里 _call 不得 asyncio.run 撞车。
+
+    用替身 _with_client 隔离 router 连接，只验证循环检测 + 线程切换。
+    """
+    import asyncio
+
+    from baichuan.carriers.feishu_bitable import BridgePort
+
+    port = BridgePort.__new__(BridgePort)
+
+    async def fake_with_client(operation):
+        await asyncio.sleep(0)
+        return "ok"
+
+    monkeypatch.setattr(port, "_with_client", fake_with_client)
+
+    async def main():
+        return port._call(object())   # 事件循环运行中 → 必须切线程执行
+
+    assert asyncio.run(main()) == "ok"
+    assert port._call(object()) == "ok"  # 无循环 → 原路径

@@ -10,6 +10,8 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
+import threading
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -98,7 +100,31 @@ class BridgePort:
             return await operation(client)
 
     def _call(self, operation) -> Any:
-        return asyncio.run(self._with_client(operation))
+        """同步入口；循环感知（BUG-002）。
+
+        MCP 工具在服务端的事件循环线程里同步执行，此时 asyncio.run()
+        会抛 RuntimeError。检测到运行中的循环时，把协程丢到独立线程
+        + 独立事件循环执行，两条路径共用同一个 _with_client。
+        """
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(self._with_client(operation))
+        result: list[Any] = []
+        error: list[BaseException] = []
+
+        def _worker() -> None:
+            try:
+                result.append(asyncio.run(self._with_client(operation)))
+            except BaseException as e:  # 原样上抛，不吞错
+                error.append(e)
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+        t.join()
+        if error:
+            raise error[0]
+        return result[0] if result else None
 
     def resolve_route(self, project_id: str) -> dict:
         return self._call(lambda c: c.resolve_route(project_id)).raise_for_status()
