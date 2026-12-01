@@ -86,13 +86,54 @@ def test_stale_time_and_reference(repo, make_entry):
     s = stale.run(repo, dry_run=True)
     paths = [m["path"] for m in s["marked"]]
     assert any("老条目" in p for p in paths)
-    assert any("坏引用" in p for p in paths)
+    assert not any("坏引用" in p for p in paths)   # BUG-003：引用漂移不再直接降级
     assert not any("好引用" in p for p in paths)
+    flagged = [f["path"] for f in s["flagged"]]
+    assert any("坏引用" in p for p in flagged)
+    assert not any("好引用" in p for p in flagged)
 
     stale.run(repo, dry_run=False)
     fm_old, _ = read_entry(old)
     fm_miss, _ = read_entry(ref_missing)
     fm_ok, _ = read_entry(ref_ok)
-    assert fm_old["lifecycle"] == "stale"
-    assert fm_miss["lifecycle"] == "stale"
+    assert fm_old["lifecycle"] == "stale"          # 时间信号仍直接降级
+    assert fm_miss["lifecycle"] == "active"        # 引用漂移只进 review-queue
     assert fm_ok["lifecycle"] == "active"
+    from baichuan.paths import Layout
+    rq = list(Layout(repo).review_queue.glob("rq_stale_refs_*.json"))
+    assert rq, "引用漂移应生成 review-queue 提示项"
+
+
+def test_stale_reference_keeps_leading_dot(repo, make_entry):
+    """.mcp.json 不再被正则截成 mcp.json（前者在库根存在时不得误报）。"""
+    (repo / ".mcp.json").write_text("{}", encoding="utf-8")
+    make_entry(title="点前缀", body="配置见 .mcp.json",
+               eid="kb_000000000043", updated="2026-11-01")
+    s = stale.run(repo, dry_run=True)
+    assert s["flagged"] == []
+
+
+def test_stale_reference_resolves_against_extra_roots(repo, make_entry):
+    """知识库位于项目内时，stale_check_repos: [\"../\"] 让项目根相对路径可解析。"""
+    (repo.parent / "scripts").mkdir(exist_ok=True)
+    (repo.parent / "scripts" / "run.py").write_text("print(1)\n", encoding="utf-8")
+    cfg_path = repo / "kb-config.yaml"
+    cfg_path.write_text(cfg_path.read_text(encoding="utf-8")
+                        .replace("stale_check_repos: []", 'stale_check_repos: ["../"]'),
+                        encoding="utf-8")
+    make_entry(title="项目内引用", body="参见 scripts/run.py 的实现",
+               eid="kb_000000000044", updated="2026-11-01")
+    make_entry(title="真缺失", body="参见 scripts/gone.py 的实现",
+               eid="kb_000000000045", updated="2026-11-01")
+    s = stale.run(repo, dry_run=True)
+    flagged_paths = [f["path"] for f in s["flagged"]]
+    assert not any("项目内引用" in p for p in flagged_paths)
+    assert any("真缺失" in p for p in flagged_paths)
+
+
+def test_stale_reference_dry_run_writes_nothing(repo, make_entry):
+    make_entry(title="坏引用", body="参见 no/such/file.py",
+               eid="kb_000000000046", updated="2026-11-01")
+    stale.run(repo, dry_run=True)
+    from baichuan.paths import Layout
+    assert not list(Layout(repo).review_queue.glob("*.json"))
