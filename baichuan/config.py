@@ -24,6 +24,8 @@ DEFAULTS: dict = {
     "feishu": {"feedback_space_id": "", "knowledge_space_id": ""},
     "stale_check_repos": [],
     "export": {"ima_outbox": "connectors/ima/outbox/"},
+    "ownership": {"entries": {}},
+    "people": [],
 }
 
 

@@ -55,5 +55,16 @@ feishu:
 # 过期检测可对照的外部代码库路径列表（可选）
 stale_check_repos: []
 
+# 多项目治理（可选；详见 dev-docs/SPEC_multibot.md，全部缺省 = 单项目旧行为）
+# ownership.entries：条目级归属覆盖（frontmatter project 字段 > 此处 > domain.project_id）
+# people：谁能指挥 bot（sender_open_id → 角色/项目）；空 = 白名单未启用
+# ownership:
+#   entries:
+#     kb_xxxxxxxxxxxx: "proj_001"
+# people:
+#   - open_id: "ou_xxxxxxxxxxxxxxxx"
+#     role: member            # admin | member | viewer
+#     projects: ["proj_001"]  # 缺省/空 = 适用全部项目
+
 export:
   ima_outbox: "connectors/ima/outbox/"
