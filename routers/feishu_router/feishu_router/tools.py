@@ -451,4 +451,26 @@ def build_server(
         )
         return _log_call("docx_replace_text", result, project_id=project_id)
 
+    # ------------------------------------------------------------------
+    # 17. report_progress（SPEC v2.3 §6：项目 bot → 元 bot 的进展汇报通道）
+    # ------------------------------------------------------------------
+    @mcp.tool(
+        name="report_progress",
+        description=(
+            "向项目 metric_long 表写入一条结构化进展汇报（日期/类别=进展汇报/摘要/metrics），"
+            "供上层治理 bot 聚合生成每日整体进展框架。需要 metric_long 写权限；"
+            "summary ≤2000 字符，metrics 序列化 ≤2000 字符；写操作落审计。"
+        ),
+    )
+    async def report_progress(
+        project_id: str, summary: str, metrics: Any = None, ctx: Context = None
+    ) -> Dict[str, Any]:
+        principal, error = _resolve_principal(ctx)
+        if error is not None:
+            return _log_call("report_progress", error, project_id=project_id)
+        result = await asyncio.to_thread(
+            service.report_progress, project_id, summary, metrics, principal
+        )
+        return _log_call("report_progress", result, project_id=project_id)
+
     return mcp

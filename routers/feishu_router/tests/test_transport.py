@@ -25,6 +25,7 @@ EXPECTED_TOOLS = [
     "get_project_by_chat",
     "list_projects",
     "list_records",
+    "report_progress",  # SPEC v2.3 §6
     "resolve_route",
     "update_message_status",
     "update_record",

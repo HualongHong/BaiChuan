@@ -44,6 +44,7 @@ class Project:
     project_chat_id: str = ""
     status: str = STATUS_ACTIVE
     synced_at: str = ""
+    tenant_id: str = "default"  # SPEC v2.3：注册表行归属的飞书应用
 
     @property
     def archived(self) -> bool:
@@ -80,6 +81,7 @@ class Project:
             project_chat_id=row["project_chat_id"] or "",
             status=row["status"] or STATUS_ACTIVE,
             synced_at=row["synced_at"] or "",
+            tenant_id=row["tenant_id"] if "tenant_id" in row.keys() else "default",
         )
 
 
@@ -95,6 +97,7 @@ class PendingMessage:
     retry_count: int
     created_at: str
     locked_at: Optional[str] = None
+    tenant_id: str = "default"
 
     @classmethod
     def from_row(cls, row) -> "PendingMessage":
@@ -109,6 +112,7 @@ class PendingMessage:
             retry_count=row["retry_count"] or 0,
             created_at=row["created_at"] or "",
             locked_at=row["locked_at"],
+            tenant_id=row["tenant_id"] if "tenant_id" in row.keys() else "default",
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -118,4 +122,5 @@ class PendingMessage:
             "sender_id": self.sender_id,
             "content": self.content,
             "project_id": self.project_id,
+            "tenant_id": self.tenant_id,
         }

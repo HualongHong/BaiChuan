@@ -10,10 +10,11 @@
 - 测试：`pytest -q`
 - Lint：`ruff check .`
 - 密钥扫描：`python scripts/secret_scan.py`
+- 多身份：`--tenants-file tenants.json`（tenant 凭据表）；`--people-file people.json`（sender 白名单，D3）
 
 ## 目录结构
 
-- `feishu_router/` —— 包本体：`tools.py`（16 个 MCP 工具：SPEC §7 六个 + v2.1 受控读写三个 + v2.2 wiki/docx 七个）、`service.py`、`acl.py`、`handles.py`、`registry.py`、`rest.py`、`db.py`、`events.py`
+- `feishu_router/` —— 包本体：`tools.py`（17 个 MCP 工具：SPEC §7 六个 + v2.1 受控读写三个 + v2.2 wiki/docx 七个 + v2.3 report_progress 一个）、`service.py`、`acl.py`、`handles.py`、`registry.py`、`rest.py`、`db.py`、`events.py`、`tenants.py`（v2.3 多身份/白名单）
 - `tests/` —— pytest 用例（50 项：v2.0/v2.1 既有 + v2.2 wiki/docx 14 项）
 - `docs/` —— 对外文档：`PERMISSION_MODEL.md`（威胁边界，**必读**）、`ARCHITECTURE.md`
 - `examples/` —— 注册表 Base 创建脚本、策略与 CSV 样例
@@ -28,7 +29,7 @@
 
 ## 测试要求
 
-- `pytest -q` 必须在推送前全绿（50 passed）；CI 覆盖 Python 3.10–3.13
+- `pytest -q` 必须在推送前全绿（64 passed，含 v2.3 用例）；CI 覆盖 Python 3.10–3.13
 - 每加一个行为就补一条测试，参照 `tests/test_acl.py` 与 `tests/test_transport.py` 的写法
 - `python scripts/secret_scan.py` 必须 0 命中；任何被跟踪文件里都不能有凭据
 
@@ -57,11 +58,13 @@
 |---|---|
 | `dev-docs/SPEC.md` | SPEC v2.0 原文，逐字保留 |
 | `dev-docs/SPEC_v2.1_addendum.md` | v2.1 增补：身份与 ACL、三张新表、句柄化、受控读写、审计 |
+| `dev-docs/SPEC_v2.2_addendum.md` | v2.2 增补：wiki/docx 七个受控工具 + 直连客户端删除 |
+| `dev-docs/SPEC_v2.3_addendum.md` | v2.3 增补：多 bot 分层治理（多身份接线、队列分片、白名单、wiki_only、report_progress） |
 | `dev-docs/DEV_LOG.md` | 关键决策清单与理由、踩坑、验证记录 |
 | `dev-docs/DEV_NOTES.md` | 本机环境事实、未决事项、飞书侧线下配合清单 |
 | `dev-docs/INTERNAL_ASSETS.md` | 本仓库之外的内部材料登记 |
 
-**改行为之前先读 `dev-docs/SPEC.md` 与 `dev-docs/SPEC_v2.1_addendum.md`。**
+**改行为之前先读 `dev-docs/SPEC.md` 与三份增补（v2.1 / v2.2 / v2.3）。**
 实现与规格有出入时，先列出差异并定夺，再改代码。
 
 ## 本机环境坑（Windows）

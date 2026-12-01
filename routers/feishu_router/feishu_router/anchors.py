@@ -19,12 +19,27 @@ from .models import Project
 
 class AnchorValidator:
     def __init__(
-        self, rest: Any, logger: StructuredLogger, ttl_seconds: int = 60
+        self,
+        rest: Any = None,
+        logger: StructuredLogger = None,
+        ttl_seconds: int = 60,
+        rest_provider: Any = None,
     ) -> None:
+        # SPEC v2.3：多身份下按项目归属 tenant 选 REST 客户端；
+        # rest_provider(tenant_id) -> FeishuRest；缺省用单一 rest（v2.2 形态）。
         self._rest = rest
+        self._rest_provider = rest_provider
         self._log = logger
         self._ttl = int(ttl_seconds)
         self._cache = {}
+
+    def _rest_for(self, tenant_id: str) -> Any:
+        if self._rest_provider is not None:
+            try:
+                return self._rest_provider(tenant_id or "default")
+            except Exception:
+                pass
+        return self._rest
 
     @property
     def ttl_seconds(self) -> int:
@@ -70,21 +85,21 @@ class AnchorValidator:
             return False, "注册表缺少表标识: %s" % ",".join(missing_ids)
 
         try:
-            space = self._rest.get_space(project.space_id)
+            space = self._rest_for(project.tenant_id).get_space(project.space_id)
         except Exception as exc:
             return False, "知识空间不可达: %s" % exc
         if not space or not (space.get("space") or {}).get("space_id"):
             return False, "知识空间不存在或无权访问"
 
         try:
-            app = self._rest.get_bitable_app(project.base_app_token)
+            app = self._rest_for(project.tenant_id).get_bitable_app(project.base_app_token)
         except Exception as exc:
             return False, "多维表格不可达: %s" % exc
         if not app or not (app.get("app") or {}).get("app_token"):
             return False, "多维表格不存在或无权访问"
 
         try:
-            tables = self._rest.list_tables(project.base_app_token)
+            tables = self._rest_for(project.tenant_id).list_tables(project.base_app_token)
         except Exception as exc:
             return False, "表清单不可达: %s" % exc
         existing = {t.get("table_id") for t in tables or []}

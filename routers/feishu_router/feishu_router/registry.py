@@ -23,10 +23,13 @@ from .models import STATUS_ACTIVE, STATUS_ARCHIVED, Project
 
 PAGE_SIZE = 500
 
-#: 必填字段（SPEC §8.2）
+#: 必填字段（SPEC §8.2；v2.3 反馈③拆分）：project_id/space_id 恒必填，
+#: 三个 Base 表字段在 mode=wiki_only 时允许缺失（纯 wiki 项目）。
 REQUIRED_FIELDS = (
     "project_id",
     "space_id",
+)
+ON_DEMAND_FIELDS = (
     "base_app_token",
     "registry_table_id",
     "metric_table_id",
@@ -69,6 +72,8 @@ _FIELD_ALIASES: Dict[str, str] = {
     "status": "status",
     "状态": "status",
     "项目状态": "status",
+    "mode": "mode",
+    "模式": "mode",
 }
 
 
@@ -139,20 +144,52 @@ class Registry:
 
     # -- 同步 -----------------------------------------------------------
     def sync(self) -> SyncResult:
-        """执行一次全量同步。失败不抛异常，按 SPEC §4.5 降级。"""
+        """默认 tenant 的一次全量同步（兼容 v2.2 调用路径）。"""
+        return self.sync_for(
+            self._config.registry_app_token,
+            self._config.registry_table_id,
+            "default",
+            self._rest,
+        )
+
+    def sync_all(self, tenants: List[Dict[str, Any]], rest_pool: Any) -> List[SyncResult]:
+        """SPEC v2.3（D4 两级注册表）：所有 active tenant 各拉各的注册表。
+
+        项目级注册表 = tenant 行的 registry_app_token/table_id；
+        汇总级注册表 = default tenant（v2.3 起同样落 tenant 表）。
+        """
+        results: List[SyncResult] = []
+        for tenant in tenants:
+            tenant_id = str(tenant.get("tenant_id") or "default")
+            try:
+                rest = rest_pool.for_tenant(tenant_id)
+            except Exception as exc:
+                self._log.warning(
+                    "registry_tenant_skipped", tenant_id=tenant_id, reason=str(exc)
+                )
+                results.append(SyncResult(ok=False, error=str(exc)))
+                continue
+            results.append(self.sync_for(
+                str(tenant.get("registry_app_token") or self._config.registry_app_token),
+                str(tenant.get("registry_table_id") or self._config.registry_table_id),
+                tenant_id,
+                rest,
+            ))
+        return results
+
+    def sync_for(
+        self, app_token: str, table_id: str, tenant_id: str, rest: Any
+    ) -> SyncResult:
+        """单 tenant 全量同步。失败不抛异常，按 SPEC §4.5 降级。"""
         try:
             records = list(
-                self._rest.list_records(
-                    self._config.registry_app_token,
-                    self._config.registry_table_id,
-                    page_size=PAGE_SIZE,
-                )
+                rest.list_records(app_token, table_id, page_size=PAGE_SIZE)
             )
         except Exception as exc:
             self._last_ok = False
             self._last_error = str(exc)
             self._db.set_meta(SYNC_KEY_LAST_STATUS, "failed")
-            self._log.warning("registry_sync_failed", reason=str(exc))
+            self._log.warning("registry_sync_failed", tenant=tenant_id, reason=str(exc))
             return SyncResult(ok=False, error=str(exc))
 
         projects: List[Project] = []
@@ -162,6 +199,7 @@ class Registry:
             if project is None:
                 skipped += 1
                 continue
+            project.tenant_id = tenant_id
             projects.append(project)
 
         remote_ids = {p.project_id for p in projects}
@@ -171,8 +209,9 @@ class Registry:
                 conn.execute(
                     "INSERT OR REPLACE INTO project_registry("
                     "project_id, display_name, space_id, base_app_token, registry_table_id,"
-                    " metric_table_id, review_table_id, project_chat_id, status, synced_at)"
-                    " VALUES(?,?,?,?,?,?,?,?,?,datetime('now'))",
+                    " metric_table_id, review_table_id, project_chat_id, status, synced_at,"
+                    " tenant_id)"
+                    " VALUES(?,?,?,?,?,?,?,?,?,datetime('now'),?)",
                     (
                         project.project_id,
                         project.display_name,
@@ -183,17 +222,19 @@ class Registry:
                         project.review_table_id,
                         project.project_chat_id,
                         project.status,
+                        tenant_id,
                     ),
                 )
             stale = conn.execute(
-                "SELECT project_id FROM project_registry WHERE status=?", (STATUS_ACTIVE,)
+                "SELECT project_id FROM project_registry WHERE status=? AND tenant_id=?",
+                (STATUS_ACTIVE, tenant_id),
             ).fetchall()
             for row in stale:
                 if row["project_id"] in remote_ids:
                     continue
                 conn.execute(
-                    "UPDATE project_registry SET status=? WHERE project_id=?",
-                    (STATUS_ARCHIVED, row["project_id"]),
+                    "UPDATE project_registry SET status=? WHERE project_id=? AND tenant_id=?",
+                    (STATUS_ARCHIVED, row["project_id"], tenant_id),
                 )
                 archived += 1
 
@@ -204,6 +245,7 @@ class Registry:
         self._db.set_meta(SYNC_KEY_COUNT, str(len(projects)))
         self._log.info(
             "registry_synced",
+            tenant=tenant_id,
             projects=len(projects),
             skipped=skipped,
             archived=archived,
@@ -244,6 +286,10 @@ class Registry:
                 mapped[canonical] = _scalar(value)
 
         missing = [f for f in REQUIRED_FIELDS if not mapped.get(f)]
+        mode = (mapped.get("mode") or "").strip().lower()
+        if mode != "wiki_only":
+            # 反馈③：未显式声明 wiki_only 的项目保持旧行为（Base 三字段必填）
+            missing += [f for f in ON_DEMAND_FIELDS if not mapped.get(f)]
         if missing:
             self._log.warning(
                 "registry_record_skipped",
@@ -259,9 +305,9 @@ class Registry:
             project_id=mapped["project_id"],
             display_name=mapped.get("display_name", ""),
             space_id=mapped["space_id"],
-            base_app_token=mapped["base_app_token"],
-            registry_table_id=mapped["registry_table_id"],
-            metric_table_id=mapped["metric_table_id"],
+            base_app_token=mapped.get("base_app_token", ""),
+            registry_table_id=mapped.get("registry_table_id", ""),
+            metric_table_id=mapped.get("metric_table_id", ""),
             review_table_id=mapped.get("review_table_id", ""),
             project_chat_id=mapped.get("project_chat_id", ""),
             status=status,

@@ -5,6 +5,11 @@ project_registry / chat_binding / inbound_queue / sync_meta。
 
 SPEC v2.1 增补新增三张表（不改动上面四张表的 DDL）：
 tenant / access_policy / write_audit。
+
+SPEC v2.3 增补：tenant 追加 feishu_app_secret 列；project_registry /
+chat_binding / inbound_queue 追加 tenant_id 列（默认 'default'）；
+新增 people 表。v2.0 四表冻结纪律保持（只追加、不改既有列语义）。
+迁移幂等：启动时按 PRAGMA table_info 补列。
 """
 
 from __future__ import annotations
@@ -27,12 +32,14 @@ CREATE TABLE IF NOT EXISTS project_registry (
     review_table_id   TEXT,
     project_chat_id   TEXT,
     status            TEXT NOT NULL DEFAULT 'active',
-    synced_at         TEXT NOT NULL DEFAULT (datetime('now'))
+    synced_at         TEXT NOT NULL DEFAULT (datetime('now')),
+    tenant_id         TEXT NOT NULL DEFAULT 'default'
 );
 
 CREATE TABLE IF NOT EXISTS chat_binding (
     chat_id     TEXT PRIMARY KEY,
     project_id  TEXT NOT NULL,
+    tenant_id   TEXT NOT NULL DEFAULT 'default',
     bound_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -46,7 +53,8 @@ CREATE TABLE IF NOT EXISTS inbound_queue (
     status       TEXT NOT NULL DEFAULT 'pending',
     retry_count  INTEGER NOT NULL DEFAULT 0,
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-    locked_at    TEXT
+    locked_at    TEXT,
+    tenant_id    TEXT NOT NULL DEFAULT 'default'
 );
 
 CREATE INDEX IF NOT EXISTS idx_queue_project_status
@@ -64,6 +72,7 @@ CREATE TABLE IF NOT EXISTS tenant (
     tenant_id            TEXT PRIMARY KEY,
     name                 TEXT NOT NULL DEFAULT '',
     feishu_app_id        TEXT NOT NULL DEFAULT '',
+    feishu_app_secret    TEXT NOT NULL DEFAULT '',
     registry_app_token   TEXT NOT NULL DEFAULT '',
     registry_table_id    TEXT NOT NULL DEFAULT '',
     status               TEXT NOT NULL DEFAULT 'active'
@@ -99,7 +108,26 @@ CREATE INDEX IF NOT EXISTS idx_write_audit_project
 
 CREATE INDEX IF NOT EXISTS idx_write_audit_key
     ON write_audit(key_id, ts);
+
+-- ---------- SPEC v2.3 增补：sender 白名单（D3） ----------
+
+CREATE TABLE IF NOT EXISTS people (
+    sender_open_id TEXT PRIMARY KEY,
+    tenant_id      TEXT NOT NULL DEFAULT 'default',
+    projects       TEXT NOT NULL DEFAULT '[]',
+    role           TEXT NOT NULL DEFAULT 'member',
+    status         TEXT NOT NULL DEFAULT 'active',
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
+
+#: SPEC v2.3 增补：对既有表的追加列迁移（幂等，PRAGMA table_info 检查）
+COLUMN_MIGRATIONS = (
+    ("tenant", "feishu_app_secret", "TEXT NOT NULL DEFAULT ''"),
+    ("project_registry", "tenant_id", "TEXT NOT NULL DEFAULT 'default'"),
+    ("chat_binding", "tenant_id", "TEXT NOT NULL DEFAULT 'default'"),
+    ("inbound_queue", "tenant_id", "TEXT NOT NULL DEFAULT 'default'"),
+)
 
 SYNC_KEY_LAST_AT = "registry_last_sync_at"
 SYNC_KEY_LAST_STATUS = "registry_last_sync_status"
@@ -136,6 +164,18 @@ class Database:
             self._conn.execute("PRAGMA synchronous=NORMAL")
             self._conn.execute("PRAGMA busy_timeout=10000")
             self._conn.executescript(SCHEMA)
+            self._migrate_columns()
+
+    def _migrate_columns(self) -> None:
+        """SPEC v2.3：对既有表幂等追加列（旧库升级路径）。"""
+        for table, column, ddl in COLUMN_MIGRATIONS:
+            cols = {row["name"] for row in self._conn.execute(
+                "PRAGMA table_info(%s)" % table
+            ).fetchall()}
+            if column not in cols:
+                self._conn.execute(
+                    "ALTER TABLE %s ADD COLUMN %s %s" % (table, column, ddl)
+                )
 
     @contextmanager
     def cursor(self):

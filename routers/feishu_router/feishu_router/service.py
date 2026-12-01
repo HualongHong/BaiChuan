@@ -12,8 +12,10 @@ v2.1 的数据层隔离：
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
 import time
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from .acl import AccessController, Principal
@@ -33,7 +35,7 @@ from .errors import (
 )
 from .handles import project_refs, resolve_role
 from .logs import StructuredLogger
-from .models import TABLE_ROLES, WIKI_ROLE, Project
+from .models import ROLE_METRIC_LONG, TABLE_ROLES, WIKI_ROLE, Project
 from .queue import MessageQueue
 from .registry import Registry
 
@@ -109,6 +111,7 @@ class RouterService:
         logger: StructuredLogger,
         backfill: Optional[BackfillScheduler] = None,
         acl: Optional[AccessController] = None,
+        rest_pool: Any = None,
     ) -> None:
         self._db = db
         self._registry = registry
@@ -117,6 +120,7 @@ class RouterService:
         self._config = config
         self._log = logger
         self._backfill = backfill or BackfillScheduler(queue, logger)
+        self._rest_pool = rest_pool
         self._acl = acl or AccessController(
             db,
             logger,
@@ -131,6 +135,19 @@ class RouterService:
     @property
     def rest(self) -> Any:
         return self._registry.rest
+
+    def _rest_for_tenant(self, tenant_id: str) -> Any:
+        """SPEC v2.3：按 tenant 选 REST 客户端（per-app token 缓存）。
+
+        tenant 无凭据时回退 default rest——API 层的锚点校验失败关闭，
+        不会把 A 应用的凭据错用到 B 应用的资源上。
+        """
+        if self._rest_pool is not None:
+            try:
+                return self._rest_pool.for_tenant(tenant_id or "default")
+            except KeyError:
+                pass
+        return self.rest
 
     # ------------------------------------------------------------------
     # 内部工具
@@ -286,6 +303,8 @@ class RouterService:
             "ok": True,
             "project_id": project.project_id,
             "display_name": project.display_name,
+            # SPEC v2.3：bot 归属感知（不含任何新增资源标识）
+            "tenant_id": project.tenant_id,
             # L1 协作层标识仍然返回（协作隔离依赖飞书原生成员权限）
             "space_id": project.space_id,
             "chat_id": project.project_chat_id or None,
@@ -369,16 +388,16 @@ class RouterService:
 
         if existing is None:
             self._db.execute(
-                "INSERT INTO chat_binding(chat_id, project_id, bound_at)"
-                " VALUES(?,?,datetime('now'))",
-                (chat_id, project_id),
+                "INSERT INTO chat_binding(chat_id, project_id, tenant_id, bound_at)"
+                " VALUES(?,?,?,datetime('now'))",
+                (chat_id, project_id, principal.tenant_id),
             )
             overwritten = False
         else:
             self._db.execute(
-                "UPDATE chat_binding SET project_id=?, bound_at=datetime('now')"
-                " WHERE chat_id=?",
-                (project_id, chat_id),
+                "UPDATE chat_binding SET project_id=?, tenant_id=?,"
+                " bound_at=datetime('now') WHERE chat_id=?",
+                (project_id, principal.tenant_id, chat_id),
             )
             overwritten = True
 
@@ -545,7 +564,8 @@ class RouterService:
                 )
             self._acl.require_role(principal, project_id, role, "read")
             size = max(1, min(int(page_size or PAGE_SIZE_DEFAULT), PAGE_SIZE_MAX))
-            data = self.rest.list_table_records(
+            rest = self._rest_for_tenant(principal.tenant_id)
+            data = rest.list_table_records(
                 project.base_app_token,
                 project.table_id_for_role(role),
                 page_size=size,
@@ -630,7 +650,8 @@ class RouterService:
 
             table_id = project.table_id_for_role(role)
             record_ids = self._write_in_batches(
-                project.base_app_token, table_id, cleaned, "create"
+                project.base_app_token, table_id, cleaned, "create",
+                rest=self._rest_for_tenant(principal.tenant_id),
             )
         except RouterError as exc:
             self._audit(
@@ -706,6 +727,7 @@ class RouterService:
                 table_id,
                 [(record_id, kept)],
                 "update",
+                rest=self._rest_for_tenant(principal.tenant_id),
             )
         except RouterError as exc:
             self._audit(
@@ -807,7 +829,7 @@ class RouterService:
         principal: Optional[Principal] = None,
     ) -> Dict[str, Any]:
         def op(project: Project) -> Dict[str, Any]:
-            nodes = self.rest.wiki_list_nodes(project.space_id, parent_node_token)
+            nodes = self._rest_for_tenant(project.tenant_id).wiki_list_nodes(project.space_id, parent_node_token)
             return {"nodes": nodes, "count": len(nodes)}
 
         return self._wiki_run(
@@ -823,7 +845,7 @@ class RouterService:
         principal: Optional[Principal] = None,
     ) -> Dict[str, Any]:
         def op(project: Project) -> Dict[str, Any]:
-            node = self.rest.wiki_create_node(
+            node = self._rest_for_tenant(project.tenant_id).wiki_create_node(
                 project.space_id, title, parent_node_token, obj_type
             )
             return {"node": node}
@@ -843,7 +865,7 @@ class RouterService:
         return self._wiki_run(
             project_id, principal, "write", "update_node_title", WIKI_ROLE,
             node_token,
-            lambda p: {"node": self.rest.wiki_update_node_title(
+            lambda p: {"node": self._rest_for_tenant(p.tenant_id).wiki_update_node_title(
                 p.space_id, node_token, title)},
         )
 
@@ -853,7 +875,7 @@ class RouterService:
         principal: Optional[Principal] = None,
     ) -> Dict[str, Any]:
         def op(project: Project) -> Dict[str, Any]:
-            nodes = self.rest.wiki_tree(project.space_id)
+            nodes = self._rest_for_tenant(project.tenant_id).wiki_tree(project.space_id)
             return {"nodes": nodes, "count": len(nodes)}
 
         return self._wiki_run(
@@ -868,7 +890,7 @@ class RouterService:
     ) -> Dict[str, Any]:
         return self._wiki_run(
             project_id, principal, "read", "docx_read", "docx", document_id,
-            lambda p: {"content": self.rest.docx_raw_content(document_id)},
+            lambda p: {"content": self._rest_for_tenant(p.tenant_id).docx_raw_content(document_id)},
         )
 
     def docx_append_text(
@@ -881,7 +903,7 @@ class RouterService:
         # 校验放在 op 内：越权时 ACCESS_DENIED 优先于参数错误，不泄露有效性信息
         def op(project: Project) -> Dict[str, Any]:
             checked = self._check_doc_lines(lines)
-            appended = self.rest.docx_append_text(document_id, checked)
+            appended = self._rest_for_tenant(project.tenant_id).docx_append_text(document_id, checked)
             return {"document_id": document_id, "appended": appended}
 
         return self._wiki_run(
@@ -898,7 +920,7 @@ class RouterService:
     ) -> Dict[str, Any]:
         def op(project: Project) -> Dict[str, Any]:
             checked = self._check_doc_lines(lines)
-            self.rest.docx_replace_text(document_id, checked)
+            self._rest_for_tenant(project.tenant_id).docx_replace_text(document_id, checked)
             return {"document_id": document_id, "replaced": True}
 
         return self._wiki_run(
@@ -907,24 +929,106 @@ class RouterService:
         )
 
     # ------------------------------------------------------------------
+    # SPEC v2.3 §6：report_progress（项目 bot → 元 bot 的进展汇报通道）
+    # ------------------------------------------------------------------
+    def report_progress(
+        self,
+        project_id: str,
+        summary: str,
+        metrics: Any = None,
+        principal: Optional[Principal] = None,
+    ) -> Dict[str, Any]:
+        """把结构化进展写入项目 metric_long 表（元 bot 用 list_records 聚合）。
+
+        字段约定（field_allow 可覆盖）：日期 / 类别=进展汇报 / 摘要(≤2000) /
+        metrics(JSON，≤2000)。只记元数据审计。
+        """
+        started = time.perf_counter()
+        try:
+            principal = self._principal(principal)
+        except RouterError as exc:
+            return fail(exc.code, exc.message)
+
+        project_id = (project_id or "").strip()
+        if not project_id:
+            return fail(PROJECT_NOT_FOUND, "project_id 不能为空")
+
+        role = ROLE_METRIC_LONG
+        record_id = ""
+        dropped: List[str] = []
+        try:
+            self._acl.require_project(principal, project_id)
+            project, error = self._load_project(project_id)
+            if error is not None:
+                return error
+            assert project is not None
+            self._acl.require_write(principal, project_id, role)
+
+            summary_text = str(summary or "").strip()
+            if not summary_text:
+                raise RouterError(INVALID_STATUS, "summary 不能为空")
+            if len(summary_text) > 2000:
+                raise RouterError(INVALID_STATUS, "summary 超过 2000 字符上限")
+
+            fields: Dict[str, Any] = {
+                "日期": datetime.now(timezone.utc).date().isoformat(),
+                "类别": "进展汇报",
+                "摘要": summary_text,
+            }
+            if metrics is not None:
+                blob = json.dumps(metrics, ensure_ascii=False)
+                if len(blob) > 2000:
+                    raise RouterError(INVALID_STATUS, "metrics 序列化超过 2000 字符上限")
+                fields["metrics"] = blob
+            kept, dropped = self._acl.filter_fields(principal, role, fields)
+            if not kept:
+                raise RouterError(INVALID_STATUS, "fields 为空：没有可写字段")
+
+            table_id = project.table_id_for_role(role)
+            if not table_id:
+                raise RouterError(
+                    ANCHOR_VALIDATION_FAILED,
+                    "项目未登记 metric_long 表（wiki_only 项目无汇报通道）",
+                )
+            rest = self._rest_for_tenant(principal.tenant_id)
+            ids = self._write_in_batches(
+                project.base_app_token, table_id, [kept], "create", rest=rest
+            )
+            record_id = ids[0] if ids else ""
+        except RouterError as exc:
+            self._audit(principal, project_id, role, "report_progress",
+                        record_id, "denied", exc.code, started)
+            return fail(exc.code, exc.message)
+        except Exception as exc:
+            self._audit(principal, project_id, role, "report_progress",
+                        record_id, "error", DB_ERROR, started)
+            return fail(DB_ERROR, "report_progress 失败: %s" % exc)
+
+        self._audit(principal, project_id, role, "report_progress", record_id, "ok", "", started)
+        return {"ok": True, "project_id": project_id, "record_id": record_id,
+                "fields_dropped": dropped}
+
+    # ------------------------------------------------------------------
     # 受控写入纪律（单表串行、批 ≤200、批间 0.5–1s）
     # ------------------------------------------------------------------
     def _write_in_batches(
-        self, app_token: str, table_id: str, rows: List[Any], action: str
+        self, app_token: str, table_id: str, rows: List[Any], action: str,
+        rest: Any = None,
     ) -> List[str]:
         """单表串行写；每批 ≤200 条；相邻两批之间间隔 BATCH_INTERVAL_SECONDS。"""
+        rest = rest or self.rest
         record_ids: List[str] = []
         batches = [rows[i : i + BATCH_MAX] for i in range(0, len(rows), BATCH_MAX)]
         for index, batch in enumerate(batches):
             if index:
                 time.sleep(BATCH_INTERVAL_SECONDS)
             if action == "create":
-                created = self.rest.create_records(
+                created = rest.create_records(
                     app_token, table_id, [dict(fields) for fields in batch]
                 )
                 record_ids.extend(created)
             else:
-                updated = self.rest.update_records(
+                updated = rest.update_records(
                     app_token,
                     table_id,
                     [{"record_id": item[0], "fields": item[1]} for item in batch],

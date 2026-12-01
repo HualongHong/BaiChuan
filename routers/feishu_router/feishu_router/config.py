@@ -117,6 +117,9 @@ class RouterConfig:
     access_key: str = ""
     access_policy_file: str = ""
     read_only: bool = False
+    # --- SPEC v2.3 增补 ---
+    tenants_file: str = ""
+    people_file: str = ""
 
     def require(self) -> None:
         missing = []
@@ -170,6 +173,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=False,
         help="一键关闭全部写工具",
     )
+    # --- SPEC v2.3 增补 ---
+    parser.add_argument(
+        "--tenants-file",
+        default=None,
+        help="多身份 JSON 文件路径（tenant 凭据表，启动时幂等导入）",
+    )
+    parser.add_argument(
+        "--people-file",
+        default=None,
+        help="sender 白名单 JSON 文件路径（D3，启动时幂等导入）",
+    )
     return parser
 
 
@@ -208,4 +222,7 @@ def config_from_args(argv: Optional[Sequence[str]] = None) -> RouterConfig:
         access_key=str(pick(args.access_key, "FEISHU_ROUTER_ACCESS_KEY", "")),
         access_policy_file=str(pick(args.access_policy_file, None, "")),
         read_only=bool(args.read_only),
+        # --- SPEC v2.3 增补 ---
+        tenants_file=str(pick(args.tenants_file, "FEISHU_ROUTER_TENANTS_FILE", "")),
+        people_file=str(pick(args.people_file, "FEISHU_ROUTER_PEOPLE_FILE", "")),
     )

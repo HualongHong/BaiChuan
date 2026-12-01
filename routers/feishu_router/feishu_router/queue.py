@@ -60,6 +60,15 @@ class MessageQueue:
         )
         return row["project_id"] if row else None
 
+    def binding_for_chat(self, chat_id: str) -> tuple:
+        """SPEC v2.3：返回 (project_id, tenant_id)；无绑定 (None, 'default')。"""
+        row = self._db.query_one(
+            "SELECT project_id, tenant_id FROM chat_binding WHERE chat_id=?", (chat_id,)
+        )
+        if row is None:
+            return None, "default"
+        return row["project_id"], (row["tenant_id"] or "default")
+
     # -- 入队 -----------------------------------------------------------
     def enqueue(
         self,
@@ -68,6 +77,7 @@ class MessageQueue:
         content: str,
         sender_id: Optional[str] = None,
         project_id: Optional[str] = None,
+        tenant_id: str = "default",
     ) -> bool:
         """返回 True 表示真正入队；命中 UNIQUE 约束则静默跳过。"""
         if not message_id:
@@ -76,9 +86,10 @@ class MessageQueue:
             return False
         cursor = self._db.execute(
             "INSERT OR IGNORE INTO inbound_queue("
-            "message_id, chat_id, project_id, sender_id, content, status)"
-            " VALUES(?,?,?,?,?,?)",
-            (message_id, chat_id, project_id, sender_id, content, STATUS_PENDING),
+            "message_id, chat_id, project_id, sender_id, content, status, tenant_id)"
+            " VALUES(?,?,?,?,?,?,?)",
+            (message_id, chat_id, project_id, sender_id, content, STATUS_PENDING,
+             tenant_id or "default"),
         )
         inserted = cursor.rowcount > 0
         if inserted:

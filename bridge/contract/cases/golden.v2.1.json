@@ -11,6 +11,7 @@
         "ok": true,
         "project_id": "proj_001",
         "display_name": "示例项目",
+        "tenant_id": "default",
         "space_id": "space_1",
         "chat_id": "oc_project_chat",
         "capabilities": [
@@ -32,7 +33,7 @@
             "ref": "h_f410be81af04"
           }
         },
-        "resolved_at": "2026-11-26T05:34:57.136Z"
+        "resolved_at": "2026-12-01T07:18:15.296Z"
       }
     },
     {
@@ -61,7 +62,7 @@
             "project_id": "proj_001",
             "display_name": "示例项目",
             "status": "active",
-            "synced_at": "2026-11-26 05:34:57"
+            "synced_at": "2026-12-01 07:18:15"
           }
         ]
       }
@@ -87,7 +88,7 @@
         "ok": true,
         "chat_id": "oc_new_chat",
         "project_id": "proj_001",
-        "bound_at": "2026-11-26 05:34:57",
+        "bound_at": "2026-12-01 07:18:15",
         "overwritten": false
       }
     },
@@ -102,7 +103,7 @@
         "ok": false,
         "error": {
           "code": "BINDING_CONFLICT",
-          "message": "会话 oc_new_chat 已绑定到项目 proj_001（绑定于 2026-11-26 05:34:57）；如需改绑请显式传入 overwrite=true"
+          "message": "会话 oc_new_chat 已绑定到项目 proj_001（绑定于 2026-12-01 07:18:15）；如需改绑请显式传入 overwrite=true"
         }
       }
     },
@@ -279,13 +280,13 @@
             "project_id": "proj_001",
             "display_name": "示例项目",
             "status": "active",
-            "synced_at": "2026-11-26 05:34:57"
+            "synced_at": "2026-12-01 07:18:15"
           },
           {
             "project_id": "proj_archived",
             "display_name": "已归档项目",
             "status": "archived",
-            "synced_at": "2026-11-26 05:34:57"
+            "synced_at": "2026-12-01 07:18:15"
           }
         ]
       }
