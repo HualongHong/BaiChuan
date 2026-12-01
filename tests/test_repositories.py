@@ -95,3 +95,18 @@ def test_repo_domains_field_validation():
                 {"name": "a", "type": "feishu", "project_id": "pa", "domains": bad},
                 {"name": "b", "type": "git", "url": "https://example.com/b.git"},
             ])
+
+
+def test_repo_tenant_field():
+    repositories = parse_repositories([
+        {"name": "a", "type": "feishu", "project_id": "pa", "tenant": "bot-proj-a"},
+        {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+    ])
+    assert repositories[0]["tenant"] == "bot-proj-a"
+    assert "tenant" not in repositories[1]  # 旧清单兼容
+
+    with pytest.raises(ValueError, match="tenant"):
+        parse_repositories([
+            {"name": "a", "type": "feishu", "project_id": "pa", "tenant": "bad tenant!"},
+            {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+        ])

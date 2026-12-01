@@ -139,6 +139,13 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
                     or not all(isinstance(d, str) and d.strip() for d in domains_decl)):
                 raise ValueError(f"仓库 {name} 的 domains 必须是非空字符串数组")
             repo["domains"] = sorted({d.strip() for d in domains_decl})
+        # 新-A：飞书应用（tenant）声明。本阶段仅解析登记，阶段 3 router 多身份接线消费。
+        tenant = repo.get("tenant")
+        if tenant is not None:
+            tenant = str(tenant).strip()
+            if not _NAME_RE.fullmatch(tenant):
+                raise ValueError(f"仓库 {name} 的 tenant 标识非法: {tenant!r}")
+            repo["tenant"] = tenant
         repositories.append(repo)
         names.add(name)
 
