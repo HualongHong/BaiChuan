@@ -221,3 +221,53 @@ def test_bridge_port_endpoint_ignores_repo_url(monkeypatch):
     monkeypatch.delenv("FEISHU_ROUTER_ENDPOINT")
     port = BridgePort({"name": "a", "url": "https://example.feishu.cn/wiki/741203"})
     assert port._endpoint == ""  # 空端点 = stdio 拉起 router，而非把知识库 URL 当端点
+
+
+def test_push_target_resolves_per_space_not_cache(repo, make_feedback):
+    """新-D/L12：缓存的 parent_node 只作同空间加速，换空间必须重新解析。
+
+    旧实现无条件信缓存：在 sa 推过一次后，推 sb 的 feedback 会落到 sa 的
+    父节点下（通道被钉死）。本用例复刻该事故序列。
+    """
+    import json as _json
+
+    from baichuan.paths import Layout
+
+    make_feedback(scenario="第一条反馈")
+    fa = FakeRouterClient(space_id="sa", project_id="pa")
+    fb = FakeRouterClient(space_id="sb", project_id="pb")
+    cfg = {}
+    push_feedback(repo, fa, cfg)
+
+    rec2 = make_feedback(scenario="第二条反馈")
+    r = push_feedback(repo, fb, cfg)
+    assert r["pushed"] == [rec2["feedback_id"]]
+
+    parent_b = next(n for n in fb.nodes.values()
+                    if n["title"] == FEEDBACK_PARENT_TITLE)["node_token"]
+    child = next(n for n in fb.nodes.values() if rec2["feedback_id"] in n["title"])
+    assert child["parent_node_token"] == parent_b
+    # parent_b 在 fb 内被创建/解析：旧实现缓存优先时 fb 侧根本不会有父节点节点
+    assert parent_b in fb.nodes
+
+    state = _json.loads(Layout(repo).sync_state.read_text(encoding="utf-8"))
+    assert set(state["feedback"]["spaces"]) == {"sa", "sb"}
+
+
+def test_push_warns_on_legacy_flat_cache(repo, make_feedback):
+    """旧格式 state（扁平 parent_node、无 spaces 桶）首次推送给出告警。"""
+    import json as _json
+
+    from baichuan.paths import Layout
+    from baichuan.state_file import write_json_atomic
+
+    make_feedback(scenario="遗留缓存")
+    lay = Layout(repo)
+    state = _json.loads(lay.sync_state.read_text(encoding="utf-8")) \
+        if lay.sync_state.is_file() else {"version": 1, "feedback": {"pushed": {}, "pulled": {}, "index_doc": None}, "kb": {}}
+    state["feedback"]["parent_node"] = "legacy-node-from-other-space"
+    write_json_atomic(lay.sync_state, state)
+
+    fake = FakeRouterClient(space_id="sa", project_id="pa")
+    r = push_feedback(repo, fake, {}, dry_run=True)
+    assert r["warnings"], "旧版扁平缓存应触发告警"

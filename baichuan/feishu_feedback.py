@@ -67,36 +67,58 @@ def _classify_external(text: str) -> str:
     return classify_feedback(text)
 
 
+def _space_bucket(fb_state: dict, sid: str) -> dict:
+    """按推送目标空间分桶的状态槽（新-D：旧扁平缓存会把通道钉死在
+    第一次推送的空间，跨空间必须重新解析）。"""
+    return fb_state.setdefault("spaces", {}).setdefault(sid, {})
+
+
 def _feedback_parent(client: RouterClient, state: dict, create: bool) -> str:
-    """feedback 父节点 token：state 缓存 → 根级按标题找 →（可选）创建。"""
-    cached = str((state["feedback"].get("parent_node") or "")).strip()
+    """feedback 父节点 token：按本次调用的目标空间解析。
+
+    缓存的 parent_node 只作「同空间」加速缓存——桶键即 space_id，
+    换空间即未命中，回到根级按标题查找（必要时创建）。
+    """
+    sid = str(getattr(client, "space_id", "") or "").strip()
+    bucket = _space_bucket(state["feedback"], sid) if sid else {}
+    cached = str(bucket.get("parent_node") or "").strip()
     if cached:
         return cached
+    parent = ""
     for node in client.wiki_list_nodes(""):
         if node.get("title") == FEEDBACK_PARENT_TITLE and node.get("obj_type") == "docx":
-            state["feedback"]["parent_node"] = node["node_token"]
-            return node["node_token"]
-    if not create:
-        return ""
-    node = client.wiki_create_node(FEEDBACK_PARENT_TITLE)
-    token = node.get("node_token", "")
-    state["feedback"]["parent_node"] = token
-    return token
+            parent = node.get("node_token", "")
+            break
+    if not parent and create:
+        node = client.wiki_create_node(FEEDBACK_PARENT_TITLE)
+        parent = node.get("node_token", "")
+    if parent and sid:
+        bucket["parent_node"] = parent
+    return parent
 
 
 def push_feedback(root: str | Path, client: RouterClient, cfg: dict,
                   dry_run: bool = False) -> dict:
     lay = Layout(root)
     state = _load_state(lay)
-    pushed_map = state["feedback"].setdefault("pushed", {})
+    fb_state = state["feedback"]
+    summary = {"space_id": client.space_id, "pushed": [], "failed": [], "warnings": []}
+    # 新-D：旧版扁平 parent_node 缓存不再被信任（曾把推送钉死在别的项目空间）。
+    # 注意须在 _space_bucket（setdefault "spaces"）之前判断。
+    if fb_state.get("parent_node") and "spaces" not in fb_state:
+        summary["warnings"].append(
+            "检测到旧版扁平 parent_node 缓存：已按当前空间重新解析推送目标")
+
+    sid = str(getattr(client, "space_id", "") or "").strip()
+    bucket = _space_bucket(fb_state, sid)
+    pushed_map = bucket.setdefault("pushed", {})
 
     todo = []
     for path, rec in fbmod.iter_feedback(root):
         if rec.get("sync_status") in {"local", "failed"} or rec["feedback_id"] in pushed_map:
             if rec["feedback_id"] not in pushed_map:
                 todo.append((path, rec))
-    summary = {"space_id": client.space_id,
-               "would_push": [r["feedback_id"] for _, r in todo], "pushed": [], "failed": []}
+    summary["would_push"] = [r["feedback_id"] for _, r in todo]
     if dry_run:
         return summary
 
@@ -104,7 +126,7 @@ def push_feedback(root: str | Path, client: RouterClient, cfg: dict,
     if not parent:
         raise FeishuError("feedback 父节点创建失败（router 未返回 node_token）")
 
-    index_doc = state["feedback"].get("index_doc")
+    index_doc = bucket.get("index_doc")
     for path, rec in todo:
         title = redact_sensitive(f"{rec['feedback_id']} {(rec.get('scenario') or '')[:40]}".strip())
         try:
@@ -119,7 +141,7 @@ def push_feedback(root: str | Path, client: RouterClient, cfg: dict,
                 idx = client.wiki_create_node(INDEX_TITLE, parent_node_token=parent)
                 index_doc = {"node_token": idx.get("node_token", ""),
                              "document_id": idx.get("obj_token", "")}
-                state["feedback"]["index_doc"] = index_doc
+                bucket["index_doc"] = index_doc
             index_line = (f"{rec['feedback_id']} [{rec['issue_type']}] "
                           f"{(rec.get('scenario') or '')[:60]}")
             client.docx_append_text(index_doc["document_id"], [redact_sensitive(index_line)])
@@ -135,8 +157,10 @@ def pull_feedback(root: str | Path, client: RouterClient, cfg: dict,
     lay = Layout(root)
     state = _load_state(lay)
     fb_state = state["feedback"]
-    pulled_map: dict = fb_state.setdefault("pulled", {})
-    pushed_nodes = {v.get("node_token") for v in fb_state.get("pushed", {}).values()}
+    sid = str(getattr(client, "space_id", "") or "").strip()
+    bucket = _space_bucket(fb_state, sid)
+    pulled_map: dict = bucket.setdefault("pulled", {})
+    pushed_nodes = {v.get("node_token") for v in bucket.get("pushed", {}).values()}
 
     parent = _feedback_parent(client, state, create=False)
     if not parent:
@@ -148,7 +172,7 @@ def pull_feedback(root: str | Path, client: RouterClient, cfg: dict,
              if n.get("obj_type") == "docx"
              and n.get("node_token") not in pulled_map
              and n.get("node_token") not in pushed_nodes
-             and n.get("node_token") != (fb_state.get("index_doc") or {}).get("node_token")]
+             and n.get("node_token") != (bucket.get("index_doc") or {}).get("node_token")]
 
     summary = {"space_id": client.space_id, "would_pull": len(nodes), "pulled": []}
     if dry_run:
