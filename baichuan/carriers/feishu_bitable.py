@@ -62,8 +62,10 @@ class BridgePort:
     """默认端口：经 bridge 的 McpRouterClient 访问 router（stdio 或 http）。"""
 
     def __init__(self, repository: dict):
-        self._endpoint = str(repository.get("url") or os.environ.get(
-            "FEISHU_ROUTER_ENDPOINT", "")).strip()
+        # 端点只认 FEISHU_ROUTER_ENDPOINT：仓库 url 回归「知识库地址」记录语义
+        # （反馈 ②——url 曾被复用为 router 端点，按文档填知识库地址会把飞书
+        # 通道打断，且报错误导为会话/网络问题）。
+        self._endpoint = os.environ.get("FEISHU_ROUTER_ENDPOINT", "").strip()
         self._key = os.environ.get("FEISHU_ROUTER_ACCESS_KEY", "")
 
     @staticmethod

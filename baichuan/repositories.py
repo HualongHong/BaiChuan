@@ -88,6 +88,15 @@ def parse_repositories(raw: str | list[dict]) -> list[dict]:
             parsed = urlsplit(url)
             if parsed.username is not None or parsed.password is not None:
                 raise ValueError(f"仓库 {name} 的 URL 不得包含用户名或密码")
+            if repo_type in ("feishu", "bitable"):
+                # 反馈 ②：url 曾被复用为 router 端点，按文档填知识库地址会把飞书
+                # 通道打断且报错误导。端点只认 FEISHU_ROUTER_ENDPOINT。
+                path = parsed.path.rstrip("/")
+                if path.endswith(("/mcp", "/sse")) or parsed.port is not None:
+                    raise ValueError(
+                        f"{repo_type} 仓库 {name} 的 url 形如 router 端点："
+                        f"端点请用 FEISHU_ROUTER_ENDPOINT 环境变量；"
+                        f"url 只作知识库地址记录（飞书 wiki 链接）或留空")
         space_id = str(repo.get("space_id", "")).strip()
         vault = str(repo.get("vault", "")).strip()
         managed_dir = str(repo.get("managed_dir", "Baichuan")).strip() or "Baichuan"

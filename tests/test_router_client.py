@@ -208,3 +208,16 @@ def test_default_client_env_override_and_bad_name(monkeypatch):
     monkeypatch.setenv("BAICHUAN_KB_DEFAULT_REPO", "nope")
     with pytest.raises(FeishuError, match="未匹配"):
         default_client()
+
+
+def test_bridge_port_endpoint_ignores_repo_url(monkeypatch):
+    """反馈 ②：仓库 url 是知识库地址记录，不再被当作 router 端点。"""
+    from baichuan.carriers.feishu_bitable import BridgePort
+
+    monkeypatch.setenv("FEISHU_ROUTER_ENDPOINT", "http://127.0.0.1:8765")
+    port = BridgePort({"name": "a", "url": "https://example.feishu.cn/wiki/741203"})
+    assert port._endpoint == "http://127.0.0.1:8765"
+
+    monkeypatch.delenv("FEISHU_ROUTER_ENDPOINT")
+    port = BridgePort({"name": "a", "url": "https://example.feishu.cn/wiki/741203"})
+    assert port._endpoint == ""  # 空端点 = stdio 拉起 router，而非把知识库 URL 当端点

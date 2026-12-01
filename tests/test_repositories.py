@@ -62,3 +62,21 @@ def test_manifest_without_primary_is_valid():
 def test_missing_registry_is_rejected():
     with pytest.raises(ValueError, match="未配置"):
         load_repositories({})
+
+
+def test_feishu_repo_url_endpoint_shape_rejected():
+    for url in ("http://127.0.0.1:8765/mcp", "https://router.internal/sse"):
+        with pytest.raises(ValueError, match="FEISHU_ROUTER_ENDPOINT"):
+            parse_repositories([
+                {"name": "a", "type": "feishu", "project_id": "pa", "url": url},
+                {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+            ])
+
+
+def test_feishu_repo_kb_url_accepted():
+    repositories = parse_repositories([
+        {"name": "a", "type": "feishu", "project_id": "pa",
+         "url": "https://example.feishu.cn/wiki/741203"},
+        {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+    ])
+    assert repositories[0]["url"] == "https://example.feishu.cn/wiki/741203"
