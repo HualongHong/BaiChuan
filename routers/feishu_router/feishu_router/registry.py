@@ -194,24 +194,54 @@ class Registry:
 
         projects: List[Project] = []
         skipped = 0
+        seen_ids = set()
+        duplicates = []
         for record in records:
             project = self._to_project(record)
             if project is None:
                 skipped += 1
                 continue
+            if project.project_id in seen_ids:
+                # SPEC v2.4：同租户批次内重复声明即报错，不静默合并
+                duplicates.append(project.project_id)
+                continue
+            seen_ids.add(project.project_id)
             project.tenant_id = tenant_id
             projects.append(project)
+        if duplicates:
+            error = "租户 %s 的注册表存在重复 project_id: %s" % (
+                tenant_id, ",".join(sorted(duplicates)))
+            self._last_ok = False
+            self._last_error = error
+            self._db.set_meta(SYNC_KEY_LAST_STATUS, "failed")
+            self._log.warning(
+                "registry_duplicate_project", tenant=tenant_id,
+                projects=",".join(sorted(duplicates)),
+            )
+            return SyncResult(ok=False, error=error)
 
         remote_ids = {p.project_id for p in projects}
         archived = 0
         with self._db.transaction() as conn:
             for project in projects:
+                # SPEC v2.4：复合主键 upsert——跨租户同 project_id 两行并存，
+                # 不再 INSERT OR REPLACE 整行覆盖（行归属漂移的根因）
                 conn.execute(
-                    "INSERT OR REPLACE INTO project_registry("
+                    "INSERT INTO project_registry("
                     "project_id, display_name, space_id, base_app_token, registry_table_id,"
                     " metric_table_id, review_table_id, project_chat_id, status, synced_at,"
                     " tenant_id)"
-                    " VALUES(?,?,?,?,?,?,?,?,?,datetime('now'),?)",
+                    " VALUES(?,?,?,?,?,?,?,?,?,datetime('now'),?)"
+                    " ON CONFLICT(tenant_id, project_id) DO UPDATE SET"
+                    " display_name=excluded.display_name,"
+                    " space_id=excluded.space_id,"
+                    " base_app_token=excluded.base_app_token,"
+                    " registry_table_id=excluded.registry_table_id,"
+                    " metric_table_id=excluded.metric_table_id,"
+                    " review_table_id=excluded.review_table_id,"
+                    " project_chat_id=excluded.project_chat_id,"
+                    " status=excluded.status,"
+                    " synced_at=datetime('now')",
                     (
                         project.project_id,
                         project.display_name,
@@ -237,6 +267,14 @@ class Registry:
                     (STATUS_ARCHIVED, row["project_id"], tenant_id),
                 )
                 archived += 1
+                # SPEC v2.4 §4：归档动作留痕（只记元数据，不新增表）
+                self._db.insert_write_audit(
+                    tenant_id=tenant_id,
+                    project_id=row["project_id"],
+                    table_role="registry",
+                    action="registry_archive",
+                    result="ok",
+                )
 
         self._last_ok = True
         self._last_error = ""
@@ -255,21 +293,40 @@ class Registry:
         )
 
     # -- 读取 -----------------------------------------------------------
-    def get_project(self, project_id: str) -> Optional[Project]:
-        row = self._db.query_one(
-            "SELECT * FROM project_registry WHERE project_id=?", (project_id,)
-        )
+    def get_project(self, project_id: str, tenant_id: str = "") -> Optional[Project]:
+        """按 project_id 取项目；SPEC v2.4 起可带 tenant 过滤（服务层必传）。
+
+        tenant_id 为空 = 旧行为（不过滤，default 行优先）——供既有测试与
+        运维脚本；多租户并存时不过滤的读取是歧义的，调用方应显式传 tenant。
+        """
+        if tenant_id:
+            row = self._db.query_one(
+                "SELECT * FROM project_registry WHERE project_id=? AND tenant_id=?",
+                (project_id, tenant_id),
+            )
+        else:
+            row = self._db.query_one(
+                "SELECT * FROM project_registry WHERE project_id=?"
+                " ORDER BY CASE WHEN tenant_id='default' THEN 0 ELSE 1 END LIMIT 1",
+                (project_id,),
+            )
         return Project.from_row(row) if row else None
 
-    def list_projects(self, status: str = STATUS_ACTIVE) -> List[Project]:
+    def list_projects(self, status: str = STATUS_ACTIVE,
+                      tenant_id: str = "") -> List[Project]:
         status = (status or STATUS_ACTIVE).strip().lower()
-        if status == "all":
-            rows = self._db.query("SELECT * FROM project_registry ORDER BY project_id")
-        else:
-            rows = self._db.query(
-                "SELECT * FROM project_registry WHERE status=? ORDER BY project_id",
-                (status,),
-            )
+        clauses = []
+        params: List[str] = []
+        if status != "all":
+            clauses.append("status=?")
+            params.append(status)
+        if tenant_id:
+            clauses.append("tenant_id=?")
+            params.append(tenant_id)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        rows = self._db.query(
+            "SELECT * FROM project_registry%s ORDER BY project_id" % where, params
+        )
         return [Project.from_row(row) for row in rows]
 
     def has_any_project(self) -> bool:

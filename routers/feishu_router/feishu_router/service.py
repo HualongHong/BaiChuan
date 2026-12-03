@@ -160,19 +160,34 @@ class RouterService:
             raise RouterError(ACCESS_DENIED, "缺少有效身份")
         return self._acl.open_principal()
 
+    def _sync_tenant_registry(self, tenant_id: str):
+        """同步指定 tenant 的注册表（SPEC v2.4：分支 tenant 查不到项目时
+        同步它自己的项目级注册表，而不是 default 的汇总注册表）。"""
+        tid = (tenant_id or "default").strip() or "default"
+        row = self._db.query_one("SELECT * FROM tenant WHERE tenant_id=?", (tid,))
+        if row is None:
+            return self._registry.sync()
+        return self._registry.sync_for(
+            row["registry_app_token"] or self._config.registry_app_token,
+            row["registry_table_id"] or self._config.registry_table_id,
+            tid,
+            self._rest_for_tenant(tid),
+        )
+
     def _load_project(
-        self, project_id: str
+        self, project_id: str, tenant_id: str = ""
     ) -> Tuple[Optional[Project], Optional[Dict[str, Any]]]:
-        """取项目；本地没有就先同步一次。返回 (project, error_envelope)。"""
-        project = self._registry.get_project(project_id)
+        """取项目（SPEC v2.4：按调用方 tenant 过滤）；本地没有就先同步一次。"""
+        tid = (tenant_id or "default").strip() or "default"
+        project = self._registry.get_project(project_id, tid)
         if project is None:
-            result = self._registry.sync()
+            result = self._sync_tenant_registry(tid)
             if not result.ok and not self._registry.has_any_project():
                 return None, fail(
                     REGISTRY_UNAVAILABLE,
                     "项目注册表不可用且本地缓存为空：%s" % result.error,
                 )
-            project = self._registry.get_project(project_id)
+            project = self._registry.get_project(project_id, tid)
         if project is None:
             return None, fail(PROJECT_NOT_FOUND, "项目 %s 不在注册表中" % project_id)
         if project.archived:
@@ -259,7 +274,7 @@ class RouterService:
         except RouterError as exc:
             return fail(exc.code, exc.message)
 
-        project, error = self._load_project(project_id)
+        project, error = self._load_project(project_id, principal.tenant_id)
         if error is not None:
             return error
         assert project is not None
@@ -267,8 +282,8 @@ class RouterService:
         valid, detail = self._anchors.validate(project)
         if not valid:
             # 锚点校验失败 -> 触发一次项目注册表同步后重试一次（SPEC §4.4）
-            self._registry.sync()
-            refreshed = self._registry.get_project(project_id)
+            self._sync_tenant_registry(principal.tenant_id)
+            refreshed = self._registry.get_project(project_id, principal.tenant_id)
             if refreshed is None:
                 return fail(PROJECT_NOT_FOUND, "项目 %s 不在注册表中" % project_id)
             if refreshed.archived:
@@ -372,7 +387,7 @@ class RouterService:
         except RouterError as exc:
             return fail(exc.code, exc.message)
 
-        _, error = self._load_project(project_id)
+        _, error = self._load_project(project_id, principal.tenant_id)
         if error is not None:
             return error
 
@@ -484,7 +499,7 @@ class RouterService:
         if target not in ("active", "archived", "all"):
             return fail(INVALID_STATUS, "status 只接受 active / archived / all")
         try:
-            projects = self._registry.list_projects(target)
+            projects = self._registry.list_projects(target, principal.tenant_id)
         except Exception as exc:
             self._log.error("list_projects_failed", reason=str(exc))
             return fail(DB_ERROR, "读取项目列表失败: %s" % exc)
@@ -520,7 +535,7 @@ class RouterService:
             self._acl.require_project(principal, project_id)
         except RouterError as exc:
             return fail(exc.code, exc.message)
-        project = self._registry.get_project(project_id)
+        project = self._registry.get_project(project_id, principal.tenant_id)
         return {
             "ok": True,
             "project": project.summary() if project else None,
@@ -551,7 +566,7 @@ class RouterService:
         role = ""
         try:
             self._acl.require_project(principal, project_id)
-            project, error = self._load_project(project_id)
+            project, error = self._load_project(project_id, principal.tenant_id)
             if error is not None:
                 return error
             assert project is not None
@@ -622,7 +637,7 @@ class RouterService:
         record_id = ""
         try:
             self._acl.require_project(principal, project_id)
-            project, error = self._load_project(project_id)
+            project, error = self._load_project(project_id, principal.tenant_id)
             if error is not None:
                 return error
             assert project is not None
@@ -702,7 +717,7 @@ class RouterService:
         role = ""
         try:
             self._acl.require_project(principal, project_id)
-            project, error = self._load_project(project_id)
+            project, error = self._load_project(project_id, principal.tenant_id)
             if error is not None:
                 return error
             assert project is not None
@@ -777,7 +792,7 @@ class RouterService:
             if not project_id:
                 raise RouterError(PROJECT_NOT_FOUND, "project_id 不能为空")
             self._acl.require_project(principal, project_id)
-            project, error = self._load_project(project_id)
+            project, error = self._load_project(project_id, principal.tenant_id)
             if error is not None:
                 err = (error.get("error") or {})
                 raise RouterError(
@@ -958,7 +973,7 @@ class RouterService:
         dropped: List[str] = []
         try:
             self._acl.require_project(principal, project_id)
-            project, error = self._load_project(project_id)
+            project, error = self._load_project(project_id, principal.tenant_id)
             if error is not None:
                 return error
             assert project is not None

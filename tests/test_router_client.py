@@ -271,3 +271,28 @@ def test_push_warns_on_legacy_flat_cache(repo, make_feedback):
     fake = FakeRouterClient(space_id="sa", project_id="pa")
     r = push_feedback(repo, fake, {}, dry_run=True)
     assert r["warnings"], "旧版扁平缓存应触发告警"
+
+
+def test_bridge_port_selects_key_by_tenant(monkeypatch):
+    """SPEC_D59 需求二：声明 tenant 的仓库用 FEISHU_ROUTER_ACCESS_KEY_<TENANT>。"""
+    from baichuan.carriers.feishu_bitable import BridgePort
+
+    monkeypatch.setenv("FEISHU_ROUTER_ACCESS_KEY", "global-key")
+    monkeypatch.setenv("FEISHU_ROUTER_ACCESS_KEY_PROJ001", "branch-key")
+
+    port = BridgePort({"name": "a", "tenant": "proj001"})
+    assert port._key == "branch-key"      # 判据 6：按租户选 key
+    port = BridgePort({"name": "b"})
+    assert port._key == "global-key"      # 未声明 tenant：全局 key（旧行为）
+
+
+def test_bridge_port_tenant_missing_key_fails_closed(monkeypatch):
+    """判据 5：声明 tenant 但未配该租户 key -> 明确报错，不回退全局 key。"""
+    import pytest
+
+    from baichuan.carriers.feishu_bitable import BridgePort
+
+    monkeypatch.setenv("FEISHU_ROUTER_ACCESS_KEY", "global-key")
+    monkeypatch.delenv("FEISHU_ROUTER_ACCESS_KEY_PROJ001", raising=False)
+    with pytest.raises(ValueError, match="FEISHU_ROUTER_ACCESS_KEY_PROJ001"):
+        BridgePort({"name": "a", "tenant": "proj001"})

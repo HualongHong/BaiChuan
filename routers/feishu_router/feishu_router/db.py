@@ -23,7 +23,7 @@ from typing import Any, Iterable, List, Optional
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS project_registry (
-    project_id        TEXT PRIMARY KEY,
+    project_id        TEXT NOT NULL,
     display_name      TEXT NOT NULL,
     space_id          TEXT NOT NULL,
     base_app_token    TEXT NOT NULL,
@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS project_registry (
     project_chat_id   TEXT,
     status            TEXT NOT NULL DEFAULT 'active',
     synced_at         TEXT NOT NULL DEFAULT (datetime('now')),
-    tenant_id         TEXT NOT NULL DEFAULT 'default'
+    tenant_id         TEXT NOT NULL DEFAULT 'default',
+    PRIMARY KEY (tenant_id, project_id)
 );
 
 CREATE TABLE IF NOT EXISTS chat_binding (
@@ -176,6 +177,48 @@ class Database:
                 self._conn.execute(
                     "ALTER TABLE %s ADD COLUMN %s %s" % (table, column, ddl)
                 )
+        self._migrate_registry_composite_pk()
+
+    def _migrate_registry_composite_pk(self) -> None:
+        """SPEC v2.4：project_registry 主键改复合 (tenant_id, project_id)。
+
+        SQLite 不能 ALTER 改主键：新建复合主键表 → 拷贝 → 删旧 → 改名。
+        幂等：pk 已是两列时直接返回。须在最后执行（依赖 v2.3 的 tenant_id 列）。
+        """
+        info = self._conn.execute(
+            "PRAGMA table_info(project_registry)"
+        ).fetchall()
+        pk_cols = [row["name"] for row in sorted(info, key=lambda r: r["pk"]) if row["pk"]]
+        if pk_cols == ["tenant_id", "project_id"]:
+            return
+        self._conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS project_registry_v24 (
+                project_id        TEXT NOT NULL,
+                display_name      TEXT NOT NULL,
+                space_id          TEXT NOT NULL,
+                base_app_token    TEXT NOT NULL,
+                registry_table_id TEXT NOT NULL,
+                metric_table_id   TEXT NOT NULL,
+                review_table_id   TEXT,
+                project_chat_id   TEXT,
+                status            TEXT NOT NULL DEFAULT 'active',
+                synced_at         TEXT NOT NULL DEFAULT (datetime('now')),
+                tenant_id         TEXT NOT NULL DEFAULT 'default',
+                PRIMARY KEY (tenant_id, project_id)
+            );
+            INSERT OR IGNORE INTO project_registry_v24(
+                project_id, display_name, space_id, base_app_token,
+                registry_table_id, metric_table_id, review_table_id,
+                project_chat_id, status, synced_at, tenant_id)
+            SELECT project_id, display_name, space_id, base_app_token,
+                   registry_table_id, metric_table_id, review_table_id,
+                   project_chat_id, status, synced_at, tenant_id
+            FROM project_registry;
+            DROP TABLE project_registry;
+            ALTER TABLE project_registry_v24 RENAME TO project_registry;
+            """
+        )
 
     @contextmanager
     def cursor(self):

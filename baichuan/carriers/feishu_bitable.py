@@ -66,7 +66,23 @@ class BridgePort:
         # （反馈 ②——url 曾被复用为 router 端点，按文档填知识库地址会把飞书
         # 通道打断，且报错误导为会话/网络问题）。
         self._endpoint = os.environ.get("FEISHU_ROUTER_ENDPOINT", "").strip()
-        self._key = os.environ.get("FEISHU_ROUTER_ACCESS_KEY", "")
+        # SPEC_D59 需求二：按仓库 tenant 选 access key。声明了 tenant 就必须
+        # 配该租户的专用 key，缺失即抛错、不回退全局 key——否则分支 bot 的
+        # 写入会静默走主应用身份，「副 bot 只碰自己项目」的硬边界被绕过。
+        self._tenant = str(repository.get("tenant") or "").strip()
+        if self._tenant:
+            from ..repositories import tenant_key_env_name
+
+            env_name = tenant_key_env_name(self._tenant)
+            self._key = os.environ.get(env_name, "").strip()
+            if not self._key:
+                raise ValueError(
+                    f"仓库 {repository.get('name', '')} 声明了 tenant={self._tenant}："
+                    f"环境变量 {env_name} 未配置（该分支 bot 的 router access key；"
+                    f"按 SPEC_D59 不回退全局 FEISHU_ROUTER_ACCESS_KEY）"
+                )
+        else:
+            self._key = os.environ.get("FEISHU_ROUTER_ACCESS_KEY", "")
 
     @staticmethod
     def _stdio_args() -> list:

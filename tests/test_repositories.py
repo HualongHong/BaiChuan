@@ -110,3 +110,41 @@ def test_repo_tenant_field():
             {"name": "a", "type": "feishu", "project_id": "pa", "tenant": "bad tenant!"},
             {"name": "b", "type": "git", "url": "https://example.com/b.git"},
         ])
+
+
+def test_tenant_key_env_name():
+    from baichuan.repositories import tenant_key_env_name
+
+    assert tenant_key_env_name("proj001") == "FEISHU_ROUTER_ACCESS_KEY_PROJ001"
+    assert tenant_key_env_name("bot-proj-a") == "FEISHU_ROUTER_ACCESS_KEY_BOT_PROJ_A"
+
+
+def test_load_repositories_tenant_key_required():
+    import json as _json
+
+    manifest = _json.dumps([
+        {"name": "a", "type": "feishu", "project_id": "pa", "tenant": "proj001"},
+        {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+    ])
+    # 声明 tenant 但缺专用 key：即使全局 key 在位也报错（判据 5，硬边界）
+    with pytest.raises(ValueError, match="FEISHU_ROUTER_ACCESS_KEY_PROJ001"):
+        load_repositories({"BAICHUAN_KB_REPOSITORIES": manifest,
+                           "FEISHU_ROUTER_ACCESS_KEY": "global-key"})
+    # 配了专用 key：通过
+    repos = load_repositories({"BAICHUAN_KB_REPOSITORIES": manifest,
+                               "FEISHU_ROUTER_ACCESS_KEY_PROJ001": "branch-key"})
+    assert repos[0]["tenant"] == "proj001"
+
+
+def test_load_repositories_no_tenant_uses_global_key():
+    import json as _json
+
+    manifest = _json.dumps([
+        {"name": "a", "type": "feishu", "project_id": "pa"},
+        {"name": "b", "type": "git", "url": "https://example.com/b.git"},
+    ])
+    repos = load_repositories({"BAICHUAN_KB_REPOSITORIES": manifest,
+                               "FEISHU_ROUTER_ACCESS_KEY": "global-key"})
+    assert repos[0]["name"] == "a"
+    with pytest.raises(ValueError, match="FEISHU_ROUTER_ACCESS_KEY"):
+        load_repositories({"BAICHUAN_KB_REPOSITORIES": manifest})

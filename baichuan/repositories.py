@@ -25,6 +25,14 @@ TYPES = {"feishu", "git", "ima", "obsidian", "host", "bitable"}
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
+def tenant_key_env_name(tenant: str) -> str:
+    """按仓库 tenant 派生 access key 环境变量名（SPEC_D59 需求二）。
+
+    如 tenant=proj001 → FEISHU_ROUTER_ACCESS_KEY_PROJ001（大写、- → _）。
+    """
+    return "FEISHU_ROUTER_ACCESS_KEY_" + tenant.strip().upper().replace("-", "_")
+
+
 def _default_carriers(role: str) -> tuple[dict, list]:
     """旧清单升级：v1 语义 = kb_entry 单向导出；authority 是纯 v2 语义，
     不在升级时自动推断（权威源只能由用户显式声明 carriers+authority）。"""
@@ -167,11 +175,23 @@ def load_repositories(environ=None) -> list[dict]:
     repositories = parse_repositories(raw)
     # SPEC v2.2：声明飞书仓库即走 router 子集，调用方密钥必须在位
     # （app 凭据只存在于 router 进程，baichuan 侧不再持有）。
-    if any(r["enabled"] and r["type"] in ("feishu", "bitable") for r in repositories):
-        if not env.get("FEISHU_ROUTER_ACCESS_KEY", "").strip():
+    # SPEC_D59 需求二：声明了 tenant 的仓库按租户 key 校验——缺 key 即报错，
+    # 不回退全局 key（硬边界：不得静默用 default 身份操作分支项目）。
+    for repo in repositories:
+        if not (repo["enabled"] and repo["type"] in ("feishu", "bitable")):
+            continue
+        tenant = str(repo.get("tenant") or "").strip()
+        if tenant:
+            env_name = tenant_key_env_name(tenant)
+            if not env.get(env_name, "").strip():
+                raise ValueError(
+                    f"仓库 {repo['name']} 声明了 tenant={tenant}：请配置 {env_name}"
+                    f"（该分支 bot 的 router access key；按 SPEC_D59 不回退全局 key）"
+                )
+        elif not env.get("FEISHU_ROUTER_ACCESS_KEY", "").strip():
             raise ValueError(
-                "清单含 feishu/bitable 仓库：请配置 FEISHU_ROUTER_ACCESS_KEY"
-                "（router ACL 身份；app 凭据不进入本进程）"
+                "清单含未声明 tenant 的 feishu/bitable 仓库：请配置"
+                " FEISHU_ROUTER_ACCESS_KEY（router ACL 身份；app 凭据不进入本进程）"
             )
     return repositories
 
